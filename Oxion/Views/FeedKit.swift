@@ -132,6 +132,8 @@ struct PhotoCarousel: View {
     var onDoubleTap: () -> Void = {}
 
     @State private var dragging = false
+    /// пропорции загруженных фото: каждое фото целиком, ширина — по его пропорциям
+    @State private var ratios: [URL: CGFloat] = [:]
 
     var body: some View {
         let gap: CGFloat = dragging ? 0 : 6
@@ -142,8 +144,14 @@ struct PhotoCarousel: View {
                     let first = i == 0, last = i == urls.count - 1
                     // во время листания внутренние углы прямые — фото сливаются в одну панораму
                     let inner: CGFloat = dragging ? 0 : r
-                    SpoilerMedia(on: spoiler) { RemoteImage(url: u) }
-                        .frame(width: 230, height: height)
+                    let ratio = min(1.9, max(0.5, ratios[u] ?? PhotoAspect.get(u) ?? 0.8))
+                    SpoilerMedia(on: spoiler) {
+                        RemoteImage(url: u, fit: true, onSize: { s in
+                            let v = s.width / s.height
+                            if ratios[u] == nil { withAnimation(.easeOut(duration: 0.2)) { ratios[u] = v } }
+                        })
+                    }
+                        .frame(width: height * ratio, height: height)
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: first ? r : inner, bottomLeadingRadius: first ? r : inner,
                                                           bottomTrailingRadius: last ? r : inner, topTrailingRadius: last ? r : inner,
                                                           style: .continuous))

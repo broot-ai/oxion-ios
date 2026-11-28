@@ -304,6 +304,8 @@ struct OxRemoteImage<Placeholder: View>: View {
     let url: URL?
     var gated = false
     var fit = false
+    /// сообщает размер картинки, когда она есть (для показа фото в исходных пропорциях)
+    var onSize: ((CGSize) -> Void)? = nil
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var img: UIImage?
     @State private var waiting = false
@@ -351,6 +353,14 @@ struct OxRemoteImage<Placeholder: View>: View {
         // Высокое фото в посте перекрывало меню «…», «Что нового?» и темы — любое нажатие открывало эту ветку.
         .contentShape(Rectangle())
         .task(id: url) { await fetch(force: false) }
+        .onAppear { if let s = shown?.size { report(s) } }
+        .onChange(of: img) { if let s = img?.size { report(s) } }
+    }
+
+    private func report(_ s: CGSize) {
+        guard let onSize, s.width > 0, s.height > 0 else { return }
+        if let url { PhotoAspect.set(url, s.width / s.height) }
+        onSize(s)
     }
 
     /// фото в ленте и чатах — до 1600 точек, аватары и иконки — до 480
@@ -592,5 +602,17 @@ enum ChatAutoSave {
                 if let img = await MediaLoader.shared.load(url, maxPixel: nil) { PhotoSaver.save(img) { _ in } }
             }
         }
+    }
+}
+
+
+/// Запомненные пропорции фото (ширина / высота), чтобы при прокрутке не прыгала высота
+@MainActor
+enum PhotoAspect {
+    private static var map: [URL: CGFloat] = [:]
+    static func get(_ u: URL) -> CGFloat? { map[u] }
+    static func set(_ u: URL, _ r: CGFloat) {
+        if map.count > 3000 { map.removeAll() }
+        map[u] = r
     }
 }

@@ -795,11 +795,7 @@ struct PhotoStrip: View {
 
     var body: some View {
         if urls.count == 1 {
-            SpoilerMedia(on: spoiler) { RemoteImage(url: urls[0]) }
-                .frame(maxWidth: .infinity)
-                .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            SinglePhoto(url: urls[0], spoiler: spoiler)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -966,5 +962,32 @@ struct TopicFeedView: View {
             store.topic = key
             await store.load(reset: true)
         }
+    }
+}
+
+
+/// Одно фото в ленте — в исходных пропорциях, без обрезки.
+/// Очень длинные (скриншоты) ограничены высотой 2× ширины и показываются целиком с полями.
+struct SinglePhoto: View {
+    let url: URL
+    var spoiler = false
+    @State private var ratio: CGFloat?
+
+    var body: some View {
+        let r = ratio ?? PhotoAspect.get(url) ?? 0.8
+        let shown = min(2.4, max(0.5, r))
+        SpoilerMedia(on: spoiler) {
+            RemoteImage(url: url, fit: true, onSize: { s in
+                let v = s.width / s.height
+                if ratio == nil || abs((ratio ?? 0) - v) > 0.01 {
+                    withAnimation(.easeOut(duration: 0.2)) { ratio = v }
+                }
+            })
+            .background(Color.primary.opacity(0.05))
+        }
+        .frame(maxWidth: .infinity)
+        .aspectRatio(shown, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

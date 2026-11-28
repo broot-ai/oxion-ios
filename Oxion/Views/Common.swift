@@ -164,9 +164,10 @@ struct RemoteImage: View {
     var icon: String = "photo"
     /// true — показать фото целиком (товары), false — заполнить и обрезать края
     var fit: Bool = false
+    var onSize: ((CGSize) -> Void)? = nil
 
     var body: some View {
-        OxRemoteImage(url: url, gated: true, fit: fit) {
+        OxRemoteImage(url: url, gated: true, fit: fit, onSize: onSize) {
             ZStack {
                 Rectangle().fill(Color.primary.opacity(0.06))
                 Image(systemName: icon)
