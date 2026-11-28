@@ -20,8 +20,6 @@ final class PullPanel {
     fileprivate weak var model: AppModel?
 
     /// ширина зоны захвата вокруг острова
-    static let zoneWidth: CGFloat = 230
-
     var active: Bool { isOpen || progress > 0.001 }
 
     func attach(_ model: AppModel) {
@@ -39,6 +37,41 @@ final class PullPanel {
         w.isHidden = false
         window = w
         host.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        installPan(scene)
+    }
+
+    // MARK: свайп от острова ловим прямо в основном окне — касания и прокрутка не блокируются
+
+    private var pan: UIPanGestureRecognizer?
+    private let panDelegate = PullPanDelegate()
+    fileprivate var panStartProgress: CGFloat = 0
+    /// где сейчас остров (для анимации «вытекания» шторки)
+    var islandRect: CGRect = CGRect(x: 0, y: 11, width: 126, height: 37)
+
+    private func installPan(_ scene: UIWindowScene) {
+        guard pan == nil,
+              let main = scene.windows.first(where: { $0.windowLevel == .normal && !($0 is PullPanelWindow) }) else { return }
+        let g = UIPanGestureRecognizer(target: panDelegate, action: #selector(PullPanDelegate.handle(_:)))
+        g.delegate = panDelegate
+        g.maximumNumberOfTouches = 1
+        main.addGestureRecognizer(g)
+        pan = g
+        updateIsland(scene, width: main.bounds.width)
+    }
+
+    func updateIsland(_ scene: UIWindowScene, width: CGFloat) {
+        if let r = IslandGeometry.rect(in: scene)?.frame {
+            islandRect = r.insetBy(dx: -4, dy: -3)
+        } else {
+            islandRect = CGRect(x: (width - 126) / 2, y: 11, width: 126, height: 37)
+        }
+    }
+
+    /// Зона старта: сам остров и полоса прямо под ним
+    static func zone(in w: UIView) -> CGRect {
+        let top = max(44, w.safeAreaInsets.top)
+        let width: CGFloat = 220
+        return CGRect(x: (w.bounds.width - width) / 2, y: 0, width: width, height: top + 46)
     }
 
     func show() {
@@ -71,15 +104,54 @@ final class PullPanel {
     }
 }
 
-/// Окно шторки: закрытая — пропускает всё, кроме зоны острова
+/// Окно шторки: закрытая — пропускает все касания в приложение
 final class PullPanelWindow: UIWindow {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let p = PullPanel.shared
-        if p.active { return super.hitTest(point, with: event) }
-        let top = max(44, windowScene?.windows.first { $0.windowLevel == .normal }?.safeAreaInsets.top ?? 54)
-        let zone = CGRect(x: (bounds.width - PullPanel.zoneWidth) / 2, y: 0, width: PullPanel.zoneWidth, height: top + 4)
-        return zone.contains(point) ? super.hitTest(point, with: event) : nil
+        PullPanel.shared.active ? super.hitTest(point, with: event) : nil
     }
+}
+
+/// Распознаёт протяжку вниз, начатую на острове или прямо под ним
+@MainActor
+final class PullPanDelegate: NSObject, UIGestureRecognizerDelegate {
+    @objc func handle(_ g: UIPanGestureRecognizer) {
+        guard let v = g.view else { return }
+        let p = PullPanel.shared
+        let h = v.bounds.height
+        let dy = g.translation(in: v).y
+        switch g.state {
+        case .began:
+            p.panStartProgress = 0
+            OxHaptics.play(.select)
+            p.drag(dy, from: 0, height: h)
+        case .changed:
+            p.drag(dy, from: 0, height: h)
+        case .ended:
+            p.end(predicted: dy + g.velocity(in: v).y * 0.25, from: 0, height: h)
+        case .cancelled, .failed:
+            p.hide()
+        default: break
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard let pan = g as? UIPanGestureRecognizer, let v = pan.view else { return false }
+        let open = PullPanel.shared.active
+        if open { return false }
+        let vel = pan.velocity(in: v)
+        guard vel.y > 0, vel.y > abs(vel.x) * 1.2 else { return false }
+        // точка, где палец коснулся экрана
+        let now = pan.location(in: v), t = pan.translation(in: v)
+        let start = CGPoint(x: now.x - t.x, y: now.y - t.y)
+        return PullPanel.zone(in: v).contains(start)
+    }
+
+    /// Прокрутка под островом ждёт, пока мы решим, наш ли это свайп (решаем за первые пиксели)
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other.view is UIScrollView
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { false }
 }
 
 /// Просим iOS отдавать первый свайп сверху приложению
@@ -108,10 +180,10 @@ struct PullPanelRoot: View {
                     .onTapGesture { panel.hide() }
 
                     DevicePanelView(overlay: true) { panel.hide() }
-                        .scaleEffect(0.86 + 0.14 * p, anchor: .top)
-                        .offset(y: -(1 - p) * 90 + max(0, panel.progress - 1) * 300)
-                        .opacity(Double(min(1, p * 1.4)))
-                        .blur(radius: (1 - p) * 8)
+                        .scaleEffect(0.35 + 0.65 * ease(p), anchor: .top)
+                        .offset(y: -(1 - p) * 30 + max(0, panel.progress - 1) * 300)
+                        .opacity(Double(max(0, min(1, (p - 0.15) * 1.6))))
+                        .blur(radius: (1 - p) * 10)
                         .allowsHitTesting(panel.isOpen)
 
                     // свайп вверх снизу (как полоска «домой») закрывает шторку
@@ -128,31 +200,33 @@ struct PullPanelRoot: View {
                     .gesture(closeDrag(h))
                 }
 
-                // зона захвата под Dynamic Island
-                if !panel.isOpen {
-                    Color.clear
-                        .frame(width: PullPanel.zoneWidth, height: g.safeAreaInsets.top + 4)
-                        .contentShape(Rectangle())
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // «капля» из Dynamic Island: остров растягивается вниз и растворяется в шторке
+                if panel.active && p < 0.98 {
+                    islandBlob(p: p, width: g.size.width)
                         .ignoresSafeArea()
-                        .gesture(openDrag(h))
+                        .allowsHitTesting(false)
                 }
             }
         }
         .defersSystemGestures(on: .top)
     }
 
-    private func openDrag(_ h: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 3, coordinateSpace: .global)
-            .onChanged { v in
-                if startFrom == nil { startFrom = panel.progress }
-                guard v.translation.height > 0 || panel.progress > 0 else { return }
-                panel.drag(v.translation.height, from: startFrom ?? 0, height: h)
-            }
-            .onEnded { v in
-                panel.end(predicted: v.predictedEndTranslation.height, from: startFrom ?? 0, height: h)
-                startFrom = nil
-            }
+    private func ease(_ x: CGFloat) -> CGFloat { 1 - pow(1 - min(1, max(0, x)), 3) }
+
+    /// Чёрная форма острова: при протяжке растёт вниз и вширь, скругления увеличиваются, потом тает
+    private func islandBlob(p: CGFloat, width: CGFloat) -> some View {
+        let r = panel.islandRect
+        let k = ease(min(1, p / 0.55))
+        let w = r.width + (width - 24 - r.width) * k
+        let hh = r.height + (230 - r.height) * k
+        let radius = r.height / 2 + (44 - r.height / 2) * k
+        let fade = p < 0.3 ? 1 : max(0, 1 - (p - 0.3) / 0.35)
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(.black)
+            .frame(width: w, height: hh)
+            .position(x: width / 2, y: r.minY + hh / 2)
+            .opacity(fade)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func closeDrag(_ h: CGFloat) -> some Gesture {
