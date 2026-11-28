@@ -800,8 +800,8 @@ struct PhotoStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(urls, id: \.self) { u in
-                        SpoilerMedia(on: spoiler) { RemoteImage(url: u) }
-                            .frame(width: 220, height: 280)
+                        SpoilerMedia(on: spoiler) { RemoteImage(url: u, fit: true) }
+                            .frame(width: 280 * min(3, max(0.42, PhotoAspect.get(u) ?? 0.8)), height: 280)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
@@ -975,7 +975,8 @@ struct SinglePhoto: View {
 
     var body: some View {
         let r = ratio ?? PhotoAspect.get(url) ?? 0.8
-        let shown = min(2.4, max(0.5, r))
+        // фото целиком, в своих пропорциях: от панорамы 4:1 до вертикального скриншота
+        let shown = min(4, max(0.42, r))
         SpoilerMedia(on: spoiler) {
             RemoteImage(url: url, fit: true, onSize: { s in
                 let v = s.width / s.height
@@ -983,7 +984,7 @@ struct SinglePhoto: View {
                     withAnimation(.easeOut(duration: 0.2)) { ratio = v }
                 }
             })
-            .background(Color.primary.opacity(0.05))
+            .background(Color.primary.opacity(ratio == nil && PhotoAspect.get(url) == nil ? 0.05 : 0))
         }
         .frame(maxWidth: .infinity)
         .aspectRatio(shown, contentMode: .fit)

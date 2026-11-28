@@ -608,11 +608,25 @@ enum ChatAutoSave {
 
 /// Запомненные пропорции фото (ширина / высота), чтобы при прокрутке не прыгала высота
 @MainActor
+/// Пропорции фото по адресу. Хранятся и между запусками — лента сразу рисует рамку нужной формы,
+/// без «прыжков» и серых полос, пока фото грузится.
 enum PhotoAspect {
-    private static var map: [URL: CGFloat] = [:]
-    static func get(_ u: URL) -> CGFloat? { map[u] }
+    private static let key = "photo_aspects_v1"
+    private static var map: [String: Double] = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+    private static var saveScheduled = false
+
+    static func get(_ u: URL) -> CGFloat? { map[u.absoluteString].map { CGFloat($0) } }
     static func set(_ u: URL, _ r: CGFloat) {
-        if map.count > 3000 { map.removeAll() }
-        map[u] = r
+        guard r.isFinite, r > 0 else { return }
+        let k = u.absoluteString
+        if let old = map[k], abs(old - Double(r)) < 0.005 { return }
+        if map.count > 4000 { map.removeAll() }
+        map[k] = Double(r)
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            saveScheduled = false
+            UserDefaults.standard.set(map, forKey: key)
+        }
     }
 }

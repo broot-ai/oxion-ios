@@ -127,7 +127,7 @@ struct PostWorkoutSheet: View {
 struct PhotoCarousel: View {
     let urls: [URL]
     var spoiler = false
-    var height: CGFloat = 280
+    var height: CGFloat = 300
     var onTap: () -> Void = {}
     var onDoubleTap: () -> Void = {}
 
@@ -144,7 +144,8 @@ struct PhotoCarousel: View {
                     let first = i == 0, last = i == urls.count - 1
                     // во время листания внутренние углы прямые — фото сливаются в одну панораму
                     let inner: CGFloat = dragging ? 0 : r
-                    let ratio = min(1.9, max(0.5, ratios[u] ?? PhotoAspect.get(u) ?? 0.8))
+                    // каждое фото целиком: ширина по его пропорциям, ничего не обрезается
+                    let ratio = min(3, max(0.42, ratios[u] ?? PhotoAspect.get(u) ?? 0.8))
                     SpoilerMedia(on: spoiler) {
                         RemoteImage(url: u, fit: true, onSize: { s in
                             let v = s.width / s.height
