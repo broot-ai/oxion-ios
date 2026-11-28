@@ -404,6 +404,7 @@ struct RootView: View {
         }
         .task {
             AlertWindow.attach()
+            AppLock.shared.start()
             await model.start()
         }
     }
