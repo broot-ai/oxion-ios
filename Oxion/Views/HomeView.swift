@@ -391,7 +391,7 @@ struct HomeView: View {
                 }
             }
             HStack(spacing: 12) {
-                QuickCard(icon: "flag.checkered", tint: Color(hex: 0x8E7CFF), title: "Челленджи", sub: "Соревнования с призами") {
+                QuickCard(icon: "flag.checkered", tint: Color(hex: 0x8E7CFF), title: "Челленджи", sub: "Общие цели и призы") {
                     push = .challenges
                 }
                 QuickCard(icon: "heart.text.square.fill", tint: Color(hex: 0xFF5A4E), title: "Здоровье", sub: "Шаги, сон, пульс") {

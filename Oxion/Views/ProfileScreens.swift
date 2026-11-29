@@ -406,6 +406,7 @@ struct ChallengesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                TeamChallengesSection()
                 if loaded && items.isEmpty {
                     ContentUnavailableView("Челленджей пока нет", systemImage: "flag.checkered", description: Text("Скоро здесь появятся соревнования с призами"))
                 }
