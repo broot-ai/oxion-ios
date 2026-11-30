@@ -381,11 +381,15 @@ struct StoryEditorView: View {
                     }
                     // подпись внизу холста
                     HStack(spacing: 8) {
-                        TextField("Добавить подпись…", text: $caption, axis: .vertical)
+                        TextField("", text: $caption, prompt: Text("Добавить подпись…").foregroundStyle(.white.opacity(0.45)), axis: .vertical)
                             .lineLimit(1...3)
+                            .multilineTextAlignment(caption.isEmpty ? .center : .leading)
+                            .font(.system(size: 18, weight: .medium))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 16).padding(.vertical, 11)
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .tint(Self.blue)
+                            .padding(.horizontal, 20).padding(.vertical, 13)
+                            .background(Color(white: 0.15).opacity(0.94), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 1))
                     }
                     .padding(.horizontal, 10)
                 }
@@ -489,25 +493,26 @@ struct StoryEditorView: View {
         case .none:
             HStack(spacing: 12) {
                 circleButton("chevron.left") { onBack() }
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     toolButton("pencil.tip.crop.circle", "Рисунок") { startDraw() }
-                    toolButton("character.textbox", "Текст") { addText() }
-                    toolButton("face.smiling", "Стикеры") { stickers = true }
-                    toolButton("chart.bar.xaxis", "Результаты") { widgetsSheet = true }
+                    toolButton("character.textbox", "Текст", plus: true) { addText() }
+                    toolButton("face.smiling", "Стикеры", plus: true) { stickers = true }
                     toolButton("slider.horizontal.3", "Настройки") { adjustBackup = st.adjust; withAnimation(.smooth) { st.mode = .adjust } }
                 }
-                .padding(.horizontal, 6).padding(.vertical, 3)
-                .glassEffect(.regular, in: .capsule)
+                .padding(.horizontal, 4).padding(.vertical, 2)
+                .background(Color(white: 0.16), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.08), lineWidth: 1))
                 Spacer(minLength: 0)
                 Button { Task { await finish() } } label: {
-                    HStack(spacing: 4) {
-                        Text("ДАЛЕЕ").font(.subheadline.weight(.heavy))
-                        Image(systemName: "chevron.right").font(.caption.weight(.heavy))
+                    HStack(spacing: 5) {
+                        Text("ДАЛЕЕ").font(.system(size: 17, weight: .heavy)).lineLimit(1).fixedSize()
+                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .heavy))
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 18).frame(height: 46)
+                    .padding(.horizontal, 18).frame(height: 48)
                     .background(Self.blue, in: Capsule())
                 }
+                .layoutPriority(2)
                 .disabled(exporting)
             }
         case .draw:
@@ -543,10 +548,18 @@ struct StoryEditorView: View {
         }
     }
 
-    private func toolButton(_ icon: String, _ label: String, _ act: @escaping () -> Void) -> some View {
+    private func toolButton(_ icon: String, _ label: String, plus: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            Image(systemName: icon).font(.system(size: 20, weight: .regular)).foregroundStyle(.white)
-                .frame(width: 46, height: 42).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 22, weight: .regular)).foregroundStyle(.white)
+                .overlay(alignment: .bottomLeading) {
+                    if plus {
+                        Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                            .padding(1.5)
+                            .background(Color(white: 0.16), in: Circle())
+                            .offset(x: -6, y: 5)
+                    }
+                }
+                .frame(width: 50, height: 46).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -573,7 +586,8 @@ struct StoryEditorView: View {
     private func segment(_ t: String, on: Bool, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                .padding(.horizontal, 16).frame(height: 40)
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 14).frame(height: 40)
                 .background(on ? Color.white.opacity(0.16) : .clear, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -583,7 +597,7 @@ struct StoryEditorView: View {
     private func startDraw() {
         drawBackup = st.drawing
         st.undo = []
-        if st.tool == .pencil || st.tool == .crayon { st.tool = .pen }
+        if st.tool == .crayon || st.tool == .arrow { st.tool = .pen }
         withAnimation(.smooth) { st.mode = .draw }
     }
 
@@ -628,15 +642,19 @@ struct StoryEditorView: View {
                         .scaleEffect(1.25)
                         .frame(width: 44, height: 44)
                     Spacer(minLength: 4)
-                    ForEach([StoryTool.pen, .arrow, .marker, .liner, .eraser]) { t in
+                    ForEach([StoryTool.pen, .pencil, .marker, .eraser, .liner]) { t in
                         Button {
-                            withAnimation(.spring(duration: 0.28, bounce: 0.35)) { st.tool = t }
+                            withAnimation(.spring(duration: 0.3, bounce: 0.35)) { st.tool = t }
                             Haptic.tap(.soft)
                         } label: {
+                            // инструмент длиннее окна: выбранный выезжает вверх, низ не отрывается
                             StoryPenTool(tool: t, color: st.color, width: st.width)
-                                .offset(y: st.tool == t ? 0 : 18)
-                                .frame(width: 44, height: 92, alignment: .bottom)
+                                .frame(width: 46)
+                                .offset(y: st.tool == t ? 0 : 34)
+                                .frame(width: 50, height: 118, alignment: .top)
                                 .clipped()
+                                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(t.title)

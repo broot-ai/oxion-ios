@@ -131,60 +131,30 @@ struct StoryPenTool: View {
     let color: Color
     let width: CGFloat
 
+    /// картинка инструмента: корпус длинный — когда выбранный инструмент выезжает вверх, низ остаётся вровень с соседями
+    static func asset(_ t: StoryTool) -> String {
+        switch t {
+        case .pen, .arrow: "tool-pen"
+        case .pencil: "tool-liner"
+        case .marker: "tool-marker"
+        case .eraser: "tool-eraser"
+        case .liner, .crayon: "tool-neon"
+        }
+    }
+
     var body: some View {
-        let bodyGrad = LinearGradient(colors: [Color(white: 0.16), Color(white: 0.27), Color(white: 0.14)], startPoint: .leading, endPoint: .trailing)
-        VStack(spacing: 0) {
-            tip
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 4).fill(bodyGrad).frame(width: 30, height: 70)
-                band
+        let name = Self.asset(tool)
+        ZStack {
+            Image(name).resizable().scaledToFit()
+            if tool != .eraser && tool != .liner {
+                // цветные части (кончик и полоска) окрашиваются в выбранный цвет, объём сохраняется
+                color
+                    .mask(Image(name + "-tint").resizable().scaledToFit())
+                    .blendMode(.multiply)
             }
         }
-        .mask(LinearGradient(colors: [.black, .black, .black.opacity(0)], startPoint: .top, endPoint: .bottom))
-    }
-
-    @ViewBuilder private var tip: some View {
-        switch tool {
-        case .pen:
-            ZStack(alignment: .top) {
-                PenCone().fill(LinearGradient(colors: [Color(white: 0.12), Color(white: 0.3), Color(white: 0.12)], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 30, height: 40)
-                PenCone().fill(color).frame(width: 8, height: 11)
-            }
-        case .arrow:
-            VStack(spacing: 1) {
-                Image(systemName: "arrow.up").font(.system(size: 20, weight: .black)).foregroundStyle(color)
-                RoundedRectangle(cornerRadius: 5).fill(color).frame(width: 30, height: 12)
-            }
-        case .marker:
-            ZStack(alignment: .bottom) {
-                ChiselTip().fill(LinearGradient(colors: [Color(white: 0.12), Color(white: 0.28)], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 22, height: 28)
-                ChiselTip().fill(color.opacity(0.9)).frame(width: 22, height: 8).offset(y: -20)
-            }
-            .padding(.top, 2)
-        case .liner:
-            VStack(spacing: 0) {
-                Capsule().fill(.white).frame(width: 14, height: 14)
-                    .shadow(color: color, radius: 6)
-                    .shadow(color: color, radius: 3)
-                RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.2)).frame(width: 20, height: 18)
-            }
-        case .eraser:
-            UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10)
-                .fill(Color(red: 0.89, green: 0.62, blue: 0.62))
-                .frame(width: 30, height: 26)
-        default:
-            PenCone().fill(color).frame(width: 30, height: 40)
-        }
-    }
-
-    @ViewBuilder private var band: some View {
-        switch tool {
-        case .pen, .arrow: Rectangle().fill(color).frame(width: 30, height: 4).padding(.top, 8)
-        case .liner: Rectangle().fill(Color(white: 0.6)).frame(width: 30, height: 4).padding(.top, 14)
-        default: EmptyView()
-        }
+        .compositingGroup()
+        .shadow(color: tool == .liner ? color.opacity(0.8) : .clear, radius: 8)
     }
 }
 
