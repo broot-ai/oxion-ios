@@ -187,6 +187,9 @@ final class AppModel {
     var ringLight = false
     /// клуб партнёра, открытый по QR / ссылке …/g/КОД
     var clubOpen: ClubOpen?
+    /// раздел OXION FOOD (полноэкранный) и куда в нём перейти: track/12, today, sub…
+    var foodShown = false
+    var foodRoute: String?
 
     struct IdBox: Identifiable { let id: Int }
 
@@ -239,6 +242,9 @@ final class AppModel {
         case "exercises", "catalog": showCatalog = true
         case "run": sheet = .run
         case "ringlight", "light": ringLight = true
+        case "food":
+            foodRoute = parts.dropFirst().joined(separator: "/")
+            foodShown = true
         case "club" where parts.count > 1:
             clubOpen = ClubOpen(id: parts[1].uppercased(), source: parts.count > 2 ? parts[2] : "link")
         case "ref" where parts.count > 1:
@@ -446,6 +452,7 @@ struct MainTabView: View {
                 .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
                 .init(title: "Сканировать QR-код", icon: "qrcode.viewfinder") { scanning = true },
                 .init(title: "Прогресс тела", icon: "chart.line.uptrend.xyaxis") { model.sheet = .progress },
+                .init(title: "OXION FOOD", icon: "fork.knife") { model.handle(route: "food") },
             ]
         case .trainers:
             return [
@@ -608,6 +615,7 @@ struct MainTabView: View {
         .fullScreenCover(item: $storiesStore.shareDraft) { pr in
             StoryComposer(preset: pr)
         }
+        .fullScreenCover(isPresented: $model.foodShown) { FoodRoot(initial: model.foodRoute).environment(model) }
         .sheet(item: $model.clubOpen) { o in
             NavigationStack {
                 ClubView(code: o.id, source: o.source)

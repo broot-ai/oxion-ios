@@ -150,7 +150,8 @@ final class OxNotifDelegate: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         var route = info["route"] as? String
         if route == nil, let url = info["url"] as? String {
-            if url.contains("#chat") { route = "chats" }
+            if let r = url.range(of: "#food") { route = String(url[url.index(after: r.lowerBound)...]) }
+            else if url.contains("#chat") { route = "chats" }
             else if let r = url.range(of: "#post/") {
                 // пуш об ответе/упоминании — сразу открываем ветку
                 let id = url[r.upperBound...].prefix(while: { $0.isNumber })

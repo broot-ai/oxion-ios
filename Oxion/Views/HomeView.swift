@@ -390,6 +390,7 @@ struct HomeView: View {
                     showExercises = true
                 }
             }
+            FoodHomeBanner { model.handle(route: "food") }
             HStack(spacing: 12) {
                 QuickCard(icon: "flag.checkered", tint: Color(hex: 0x8E7CFF), title: "Челленджи", sub: "Общие цели и призы") {
                     push = .challenges
@@ -664,3 +665,36 @@ struct RingsDetailSheet: View {
     }
 }
 
+
+
+/// Вход в OXION FOOD с главной: статус подписки и ближайшей доставки
+struct FoodHomeBanner: View {
+    var open: () -> Void
+    @State private var store = FoodStore.shared
+    var body: some View {
+        Button { Haptic.tap(.light); open() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "fork.knife").font(.title2.weight(.bold)).foregroundStyle(.black)
+                    .frame(width: 52, height: 52).background(Color.lime, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("OXION").font(.headline.weight(.black))
+                        Text("FOOD").font(.headline.weight(.black)).foregroundStyle(Color.limeInk)
+                    }
+                    Text(subtitle).font(.subheadline).foregroundStyle(Color.oxHint).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .oxCardBG(22)
+        }
+        .buttonStyle(.plain)
+        .task { if store.home == nil { await store.load() } }
+    }
+    private var subtitle: String {
+        if let n = store.home?.next, !n.finished { return n.statusTitle + (n.slot.map { " · " + $0 } ?? "") }
+        if let s = store.home?.sub, s.status == "active" { return "\(s.plan?.title ?? "") · осталось \(s.mealsLeft) блюд" }
+        return "Готовое питание с точным КБЖУ по подписке"
+    }
+}

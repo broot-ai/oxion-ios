@@ -288,5 +288,9 @@ struct OxionWidgetBundle: WidgetBundle {
         StreakWidget()
         QuickActionsWidget()
         CalendarWidget()
+        FoodLiveActivity()
+        FoodNextWidget()
+        FoodRationWidget()
+        FoodSubWidget()
     }
 }

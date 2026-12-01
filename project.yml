@@ -76,7 +76,7 @@ targets:
         NFCReaderUsageDescription: OXION читает NFC-метку клуба, чтобы отметить посещение.
         NSHealthShareUsageDescription: Oxion читает шаги, калории, дистанцию, сон, пульс покоя и вес из «Здоровья», чтобы показать прогресс вам и вашему тренеру.
         NSHealthUpdateUsageDescription: Oxion может сохранять ваши тренировки в «Здоровье».
-        NSLocationWhenInUseUsageDescription: Oxion использует геопозицию, чтобы показать тренеров рядом.
+        NSLocationWhenInUseUsageDescription: Oxion использует геопозицию, чтобы показать тренеров рядом, а курьерам OXION FOOD — передавать клиенту своё положение.
         NSFaceIDUsageDescription: OXION использует Face ID для входа без пароля и чтобы закрывать фото прогресса, если вы включили эту защиту.
         NSAlarmKitUsageDescription: OXION ставит будильник на конец отдыха между подходами и напоминает о тренировках.
         NSBluetoothAlwaysUsageDescription: OXION подключает датчики пульса, часы и другие устройства по Bluetooth, чтобы показывать пульс во время тренировки.

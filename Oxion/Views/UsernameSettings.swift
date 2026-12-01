@@ -325,6 +325,7 @@ enum ProfileLink {
             if (host == "u" || host == "user"), let first = rest.first { return host + "/" + first }
             if host == "post", let first = rest.first, Int(first) != nil { return "post/" + first }
             if host.hasPrefix("@") { return "u/" + host.dropFirst() }
+            if host == "food" { return (["food"] + rest).joined(separator: "/") }
             if (host == "club" || host == "ref"), let first = rest.first { return host + "/" + first + (rest.count > 1 ? "/" + rest[1] : "") }
             return nil
         }
@@ -342,6 +343,9 @@ enum ProfileLink {
             return "club/" + p[1] + (qr ? "/qr" : "/link")
         }
         if p.count == 2, p[0] == "r" { return "ref/" + p[1] }
+        // возврат из оплаты и ссылки FOOD: …/app/food, …/app#food/track/12
+        if p.count >= 2, p[0] == "app", p[1] == "food" { return (["food"] + p.dropFirst(2)).joined(separator: "/") }
+        if let f = url.fragment, f.hasPrefix("food") { return f }
         return nil
     }
 }
