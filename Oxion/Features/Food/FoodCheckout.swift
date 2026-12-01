@@ -435,7 +435,10 @@ struct FoodProfileView: View {
     @State private var prefs = ""
     @State private var excluded = ""
     @State private var custom = false
-    @State private var kcal = 2000.0, protein = 120.0, fat = 70.0, carbs = 220.0
+    @State private var kcal = 2000.0
+    @State private var protein = 120.0
+    @State private var fat = 70.0
+    @State private var carbs = 220.0
     @State private var history: [H] = []
     @State private var busy = false
 

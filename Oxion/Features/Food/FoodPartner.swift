@@ -178,7 +178,10 @@ struct FoodDishEditor: View {
     @State private var about = ""
     @State private var meal = "lunch"
     @State private var grams = ""
-    @State private var kcal = "", protein = "", fat = "", carbs = ""
+    @State private var kcal = ""
+    @State private var protein = ""
+    @State private var fat = ""
+    @State private var carbs = ""
     @State private var price = ""
     @State private var ingredients = ""
     @State private var allergens: Set<String> = []
@@ -522,7 +525,7 @@ struct FoodAdminView: View {
     private func row(_ k: String, _ v: String) -> some View { HStack { Text(k); Spacer(); Text(v).foregroundStyle(.secondary) } }
 }
 
-private struct FoodAdminPlans: View {
+struct FoodAdminPlans: View {
     private struct Resp: Decodable { let items: [FDPlan] }
     @State private var items: [FDPlan] = []
     @State private var edit: FDPlan?
@@ -553,7 +556,16 @@ private struct FoodAdminPlans: View {
         let plan: FDPlan?
         var onSave: () -> Void
         @Environment(\.dismiss) private var dismiss
-        @State private var code = "", title = "", price = "", days = "30", meals = 2, features = "", canSwap = true, custom = false, active = true, sort = "0"
+        @State private var code = ""
+        @State private var title = ""
+        @State private var price = ""
+        @State private var days = "30"
+        @State private var meals = 2
+        @State private var features = ""
+        @State private var canSwap = true
+        @State private var custom = false
+        @State private var active = true
+        @State private var sort = "0"
         var body: some View {
             Form {
                 if plan == nil { TextField("Код (FIT)", text: $code).textInputAutocapitalization(.characters) }
