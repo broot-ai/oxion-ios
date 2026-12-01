@@ -85,6 +85,9 @@ struct OxionApp: App {
                     model.handle(route: route)
                 }
                 // нажатие на OXION в поиске iPhone (Spotlight)
+                .onContinueUserActivity("INStartCallIntent") { a in CallManager.shared.handle(activity: a) }
+                .onContinueUserActivity("INStartAudioCallIntent") { a in CallManager.shared.handle(activity: a) }
+                .onContinueUserActivity("INStartVideoCallIntent") { a in CallManager.shared.handle(activity: a) }
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
                     if let r = SpotlightIndex.route(for: a) { model.handle(route: r) }
                 }
@@ -120,6 +123,9 @@ struct OxionApp: App {
                     OverlayWindows.shared.install()
                 }
                 .onChange(of: scenePhase) {
+                    // входящие звонки без пушей: спрашиваем сервер, пока OXION открыт
+                    if scenePhase == .active, model.me != nil { CallManager.shared.startRingPolling() }
+                    if scenePhase == .background { CallManager.shared.stopRingPolling() }
                     if scenePhase == .active {
                         OverlayWindows.shared.install()
                         AppResume.shared.didBecomeActive(model: model)
@@ -530,6 +536,8 @@ struct MainTabView: View {
         }
         .task {
             PullPanel.shared.attach(model)
+            CallManager.shared.start()
+            await CallManager.uploadVoip()
             // приветствие в стиле Apple Фитнес — один раз; вместо него «Что нового» не показываем
             if !Welcome.seen {
                 try? await Task.sleep(for: .seconds(0.6))

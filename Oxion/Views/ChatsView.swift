@@ -606,7 +606,6 @@ struct ChatView: View {
     @State private var photoPick: PhotosPickerItem?
     @State private var loaded = false
     @State private var attaching = false
-    @State private var call: CallRequest?
     @State private var protect: ChatProtect?
     @State private var protectBusy = false
     @State private var focused = false
@@ -921,7 +920,6 @@ struct ChatView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(.hidden, for: .tabBar)
-        .fullScreenCover(item: $call) { CallScreen(req: $0) }
         .sheet(isPresented: $attaching) {
             ChatAttachSheet(chatId: chatId, replyTo: replyTo?.id,
                             giftTo: peer?.group == nil ? peer : nil,
@@ -1119,7 +1117,7 @@ struct ChatView: View {
         } else if let p = peer {
             ChatPeerProfileView(peer: p, chatId: chatId, messages: messages, shielded: shielded,
                                 shieldLockedByPeer: protect?.by == "peer",
-                                onCall: { video in call = CallRequest(name: p.name ?? title, photo: p.photo, video: video) },
+                                onCall: { video in CallManager.shared.call(chatId: chatId, name: p.name ?? title, photo: p.photo, peerId: p.id, video: video) },
                                 onToggleShield: { Task { await toggleProtect() } })
         }
     }
@@ -1173,7 +1171,7 @@ struct ChatView: View {
                        groupMode: group?.kind == "group") { action in
                     switch action {
                     case .product(let id): productBox = AppModel.IdBox(id: id)
-                    case .call(let video): call = CallRequest(name: peer?.name ?? title, photo: peer?.photo, video: video)
+                    case .call(let video): CallManager.shared.call(chatId: chatId, name: peer?.name ?? title, photo: peer?.photo, peerId: peer?.id, video: video)
                     }
                 }
                     .modifier(DissolveModifier(start: dissolving[m.id],
@@ -1605,63 +1603,101 @@ struct CallRequest: Identifiable {
 }
 
 struct CallScreen: View {
-    let req: CallRequest
-    @Environment(\.dismiss) private var dismiss
-    @State private var muted = false
-    @State private var speaker = false
-    @State private var camera = true
-    @State private var status = "Вызов…"
+    @State private var m = CallManager.shared
     @State private var pulse = false
 
     var body: some View {
-        callBody.environment(\.colorScheme, .dark)
-    }
-
-    private var callBody: some View {
         ZStack {
             LinearGradient(colors: [Color(hex: 0x1B2A10), Color(hex: 0x0F1012), Color.black], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
-            VStack(spacing: 18) {
-                Spacer().frame(height: 40)
-                ZStack {
-                    Circle().stroke(Color.lime.opacity(0.25), lineWidth: 2)
-                        .frame(width: 170, height: 170)
-                        .scaleEffect(pulse ? 1.25 : 1)
-                        .opacity(pulse ? 0 : 1)
-                    Avatar(url: API.media(req.photo), name: req.name, size: 140)
-                }
-                Text(req.name).font(.title.bold())
-                Text(req.video ? "Видеозвонок · \(status)" : status)
-                    .foregroundStyle(Color.oxHint)
-                Spacer()
-                HStack(spacing: 22) {
-                    callButton(muted ? "mic.slash.fill" : "mic.fill", "Звук", on: muted) { muted.toggle() }
-                    if req.video {
-                        callButton(camera ? "video.fill" : "video.slash.fill", "Камера", on: !camera) { camera.toggle() }
+            if m.video, let r = m.remoteVideo, m.phase == .active {
+                RTCVideoView(track: r).ignoresSafeArea()
+            }
+            VStack(spacing: 16) {
+                HStack {
+                    Button { withAnimation(.spring(duration: 0.4)) { m.expanded = false } } label: {
+                        Image(systemName: "chevron.down").font(.headline).foregroundStyle(.white)
+                            .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
                     }
-                    callButton("speaker.wave.3.fill", "Динамик", on: speaker) { speaker.toggle() }
+                    Spacer()
+                    if m.video && m.phase != .incoming {
+                        Button { m.flipCamera() } label: {
+                            Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
+                        }
+                    }
                 }
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "phone.down.fill")
-                        .font(.title)
-                        .foregroundStyle(.white)
-                        .frame(width: 76, height: 76)
-                        .background(Color(hex: 0xFF3B30), in: Circle())
+                .padding(.horizontal, 20)
+                if !(m.video && m.remoteVideo != nil && m.phase == .active) {
+                    Spacer().frame(height: 20)
+                    ZStack {
+                        Circle().stroke(Color.lime.opacity(0.25), lineWidth: 2)
+                            .frame(width: 170, height: 170)
+                            .scaleEffect(pulse ? 1.25 : 1)
+                            .opacity(pulse && m.phase != .active ? 0 : (m.phase == .active ? 0 : 1))
+                        Avatar(url: API.media(m.peer.photo), name: m.peer.name, size: 140)
+                    }
                 }
-                .padding(.top, 10)
-                .padding(.bottom, 40)
+                Text(m.peer.name).font(.title.bold()).foregroundStyle(.white)
+                Group {
+                    if m.phase == .active, m.status.isEmpty {
+                        CallTimerText(onAt: m.onAt, fallback: "")
+                    } else {
+                        Text(m.status)
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                if m.video, let l = m.localVideo, m.cameraOn, m.phase != .incoming {
+                    HStack {
+                        Spacer()
+                        RTCVideoView(track: l, mirror: m.frontCamera)
+                            .frame(width: 110, height: 160)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.3), lineWidth: 1))
+                    }
+                    .padding(.horizontal, 20)
+                }
+                if m.phase == .incoming {
+                    HStack(spacing: 70) {
+                        roundAction("phone.down.fill", "Отклонить", Color(hex: 0xFF3B30)) { m.hangUp() }
+                        roundAction(m.video ? "video.fill" : "phone.fill", "Принять", Color(hex: 0x34C759)) { m.accept() }
+                    }
+                    .padding(.bottom, 50)
+                } else {
+                    HStack(spacing: 22) {
+                        callButton(m.muted ? "mic.slash.fill" : "mic.fill", "Звук", on: m.muted) { m.muted.toggle() }
+                        if m.video {
+                            callButton(m.cameraOn ? "video.fill" : "video.slash.fill", "Камера", on: !m.cameraOn) { m.cameraOn.toggle() }
+                        }
+                        callButton("speaker.wave.3.fill", "Динамик", on: m.speaker) { m.speaker.toggle() }
+                    }
+                    Button { m.hangUp() } label: {
+                        Image(systemName: "phone.down.fill")
+                            .font(.title)
+                            .foregroundStyle(.white)
+                            .frame(width: 76, height: 76)
+                            .background(Color(hex: 0xFF3B30), in: Circle())
+                    }
+                    .disabled(m.phase == .ended)
+                    .padding(.top, 10)
+                    .padding(.bottom, 40)
+                }
             }
         }
+        .environment(\.colorScheme, .dark)
         .onAppear {
             withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
         }
-        .task {
-            try? await Task.sleep(for: .seconds(2.5))
-            status = "Нет соединения"
-            OxAlert.show(icon: "phone.badge.waveform.fill", title: "Звонки в тестовой версии",
-                         message: "Экран звонка уже готов. Само соединение заработает после подключения аккаунта разработчика Apple — тогда звонки будут приходить даже при закрытом приложении.")
+    }
+
+    private func roundAction(_ icon: String, _ title: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            Button { act(); Haptic.tap() } label: {
+                Image(systemName: icon).font(.title).foregroundStyle(.white)
+                    .frame(width: 76, height: 76).background(color, in: Circle())
+            }
+            Text(title).font(.caption).foregroundStyle(.white.opacity(0.7))
         }
     }
 
@@ -1673,8 +1709,8 @@ struct CallScreen: View {
                     .foregroundStyle(on ? Color.black : Color.white)
                     .frame(width: 66, height: 66)
             }
-            .glassEffect(on ? .regular.tint(Color.primary.opacity(0.9)).interactive() : .regular.interactive(), in: .circle)
-            Text(title).font(.caption).foregroundStyle(Color.oxHint)
+            .glassEffect(on ? .regular.tint(Color.white.opacity(0.9)).interactive() : .regular.interactive(), in: .circle)
+            Text(title).font(.caption).foregroundStyle(.white.opacity(0.7))
         }
     }
 }

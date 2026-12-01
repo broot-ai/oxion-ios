@@ -13,6 +13,10 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
     TARGETED_DEVICE_FAMILY: "1"
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    from: "125.0.0"
 targets:
   Oxion:
     type: application
@@ -43,6 +47,7 @@ targets:
     dependencies:
       - target: OxionWidget
         embed: true
+      - package: WebRTC
     info:
       path: Oxion/Info.plist
       properties:
@@ -90,7 +95,13 @@ targets:
           - _oxion._tcp
           - _oxion-near._tcp
           - _oxion-near._udp
+        NSUserActivityTypes:
+          - INStartCallIntent
+          - INStartAudioCallIntent
+          - INStartVideoCallIntent
         UIBackgroundModes:
+          - voip
+          - audio
           - fetch
           - location
           - workout-processing
