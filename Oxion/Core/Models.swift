@@ -176,6 +176,8 @@ struct FUser: Decodable {
     var username: String? = nil
     var official: OxOfficial? = nil
     var usernames: [String]? = nil
+    /// цвет профиля (hex без #); nil — лаймовый OXION
+    var color: String? = nil
 }
 
 struct FPerson: Decodable, Identifiable {
