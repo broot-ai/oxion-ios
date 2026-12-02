@@ -4,7 +4,7 @@ import SwiftUI
 /// Назначение спрашиваем у сервера — его можно поменять без перепечатки QR.
 @MainActor
 enum QRRoutes {
-    static func isCode(_ s: String) -> Bool {
+    nonisolated static func isCode(_ s: String) -> Bool {
         (6...16).contains(s.count) && s.allSatisfy { "0123456789abcdefghjkmnpqrstvwxyz".contains($0) }
     }
 
