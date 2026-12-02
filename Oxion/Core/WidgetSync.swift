@@ -3,12 +3,21 @@ import WidgetKit
 
 /// Приложение собирает данные для виджета и кладёт их в общее хранилище App Group.
 /// Сначала спрашивает сервер (/api/widget), если его нет — считает само из /goals, /stats, /workouts.
+private struct WidgetTokenResponse: Decodable { let token: String }
+
 enum WidgetSync {
     static func refresh() async {
-        // токен и адрес — чтобы виджет мог обновляться сам, без открытия приложения
+        // Виджету отдаём не основной вход, а отдельный токен «только чтение /widget и /workouts»:
+        // общая папка App Group защищена хуже Связки ключей, и полный токен там хранить нельзя.
         if let d = WidgetShared.defaults {
-            d.set(API.token, forKey: WidgetShared.tokenKey)
             d.set(AppSettings.serverURL.absoluteString, forKey: WidgetShared.serverKey)
+            let cur = d.string(forKey: WidgetShared.tokenKey)
+            if cur == nil || !(cur ?? "").hasPrefix("w_") {
+                d.removeObject(forKey: WidgetShared.tokenKey)   // убираем полный токен, сохранённый старыми версиями
+                if API.token != nil, let r: WidgetTokenResponse = try? await API.call("/me/widget-token", method: "POST"), r.token.hasPrefix("w_") {
+                    d.set(r.token, forKey: WidgetShared.tokenKey)
+                }
+            }
         }
         var snap: WidgetSnapshot
         if let r: WidgetAPIResponse = try? await API.call("/widget") {
