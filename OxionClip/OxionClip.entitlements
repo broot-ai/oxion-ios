@@ -10,5 +10,9 @@
 	<array>
 		<string>appclips:fit-app.brootai.workers.dev</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.ru.oxion.app</string>
+	</array>
 </dict>
 </plist>

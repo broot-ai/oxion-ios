@@ -182,6 +182,8 @@ final class AppModel {
     var showCatalog = false
     var offerLoginKey = false
     var exerciseBox: IdBox?
+    /// товар магазина, открытый по QR
+    var productBox: IdBox?
     /// профиль, открытый по ссылке …/@имя или упоминанию @имя
     var profileBox: IdBox?
     /// ветка, открытая по ссылке …/t/123
@@ -285,6 +287,10 @@ final class AppModel {
             if parts.count > 1, let id = Int(parts[1]), id > 0 { openTrainerId = id }
         case "post" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
+        case "qr" where parts.count > 1:
+            QRLinks.open(parts[1], model: self)
+        case "product" where parts.count > 1:
+            if let id = Int(parts[1]), id > 0 { productBox = IdBox(id: id) }
         case "user" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { profileBox = IdBox(id: id) }
         case "u" where parts.count > 1:
@@ -427,6 +433,8 @@ struct RootView: View {
                         .task(id: model.me?.id) {
                             try? await Task.sleep(for: .milliseconds(900))
                             shareReceiver.check(loggedIn: model.me != nil)
+                            // продолжить то, что смотрели в App Clip до установки OXION
+                            if model.me != nil, let r = QRLinks.takeClipHandoff() { model.handle(route: r) }
                         }
                         .sheet(item: $shareReceiver.sending) { b in
                             ChatSendSheet(items: b.items.map { ChatSendItem($0, batch: b) }, initialComment: b.comment ?? "") { sent in
@@ -627,6 +635,12 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $model.offerLoginKey) { LoginKeyOfferSheet() }
         .sheet(item: $model.exerciseBox) { b in ExerciseSheet(id: b.id) }
+        .sheet(item: $model.productBox) { b in
+            NavigationStack {
+                ProductView(productId: b.id, onCart: { _ in })
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Закрыть") { model.productBox = nil } } }
+            }
+        }
         .sheet(item: $model.profileBox) { b in
             NavigationStack {
                 UserProfileView(userId: b.id)

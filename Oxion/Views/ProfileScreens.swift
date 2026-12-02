@@ -1247,6 +1247,20 @@ struct PlatformView: View {
                         }
                         .controlSize(.regular).lineLimit(1).minimumScaleFactor(0.75)
                     }
+                    NavigationLink { QRAdminView() } label: {
+                        HStack {
+                            IconBubble(icon: "qrcode", size: 38)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("QR-коды").font(.headline)
+                                Text("Генератор, смена назначения, статистика").font(.caption).foregroundStyle(Color.oxHint)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.oxHint)
+                        }
+                        .padding(14)
+                        .oxCardBG(18)
+                    }
+                    .buttonStyle(.plain)
                     NavigationLink { AdminReportsView() } label: {
                         HStack {
                             IconBubble(icon: "exclamationmark.bubble.fill", size: 38)
