@@ -166,7 +166,7 @@ struct ChatAttachSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                        Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                         if hasSelection {
                             Button {
                                 withAnimation(.snappy) { g.selected.removeAll() }

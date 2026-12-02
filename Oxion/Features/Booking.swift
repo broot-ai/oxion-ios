@@ -117,7 +117,7 @@ struct BookingSheet: View {
             .navigationTitle(done == nil ? "Запись к тренеру" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") } }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } }
             }
         }
         .presentationDetents([.large])
@@ -429,7 +429,7 @@ struct HomeSessionCard: View {
                         CalendarAdd.add(title: "Тренировка с \(b.trainer?.name ?? "тренером")", start: b.date, minutes: b.minutes ?? 60, place: b.place)
                     }
                     Spacer(minLength: 0)
-                    Button(role: .destructive) { confirmCancel(b) } label: { Image(systemName: "xmark") }
+                    Button(role: .destructive) { confirmCancel(b) } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                         .buttonStyle(.glass)
                 }
             }
@@ -537,7 +537,7 @@ struct TrainerScheduleView: View {
         .navigationTitle("Расписание")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }
+                Button { adding = true } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }
             }
         }
         .sheet(isPresented: $adding) { AddSlotsSheet { store.refreshTrainer() } }

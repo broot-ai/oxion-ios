@@ -68,7 +68,7 @@ struct ForwardDragPanel: View {
                         Text("Переслать").font(.title3.bold())
                         Spacer()
                         Button { close() } label: {
-                            Image(systemName: "xmark").font(.subheadline.bold()).frame(width: 32, height: 32)
+                            Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.subheadline.bold()).frame(width: 32, height: 32)
                         }
                         .buttonStyle(.glass)
                     }
@@ -207,7 +207,7 @@ struct ForwardSheet: View {
                                 sending = false
                             }
                         } label: {
-                            Image(systemName: "arrow.up").font(.headline).frame(width: 40, height: 40)
+                            Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).frame(width: 40, height: 40)
                         }
                         .buttonStyle(.glassProminent)
                         .disabled(sending)
@@ -231,6 +231,9 @@ struct ChatSummary: Decodable {
     let photos: [String]?
     let peer: String?
     let empty: Bool?
+    /// сколько сообщений не ушло в ИИ, потому что их авторы не давали согласия
+    let hidden: Int?
+    let reason: String?
 }
 
 /// Подсказка внизу чата, пока тянешь вверх
@@ -298,12 +301,16 @@ struct ChatSummarySheet: View {
                     }
                     if let d = data {
                         if d.empty == true || d.text.isEmpty {
-                            Text("В переписке пока нечего пересказывать").foregroundStyle(.secondary)
+                            Text(d.reason ?? "В переписке пока нечего пересказывать").foregroundStyle(.secondary)
                         } else {
                             AITypingText(text: d.text, animate: typing) {
                                 withAnimation(.smooth(duration: 0.3)) { typing = false }
                             }
                             .font(.body)
+                            if let h = d.hidden, h > 0 {
+                                Label("\(h) сообщ. не учтено: их авторы не разрешили обработку ИИ", systemImage: "eye.slash")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     } else if let error {
                         Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
@@ -328,7 +335,7 @@ struct ChatSummarySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
             }
             .safeAreaInset(edge: .bottom) {

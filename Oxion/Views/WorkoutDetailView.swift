@@ -93,7 +93,7 @@ struct WorkoutDetailView: View {
                                     Label("Убрать упражнение", systemImage: "trash")
                                 }
                             } label: {
-                                Image(systemName: "ellipsis.circle")
+                                Image(systemName: "ellipsis.circle").accessibilityLabel("Ещё")
                             }
                         }
                     }

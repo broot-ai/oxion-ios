@@ -148,7 +148,9 @@ struct LoginView: View {
             }
             let name = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
             do {
-                let r: AppleToken = try await API.call("/login/apple", method: "POST", body: ["token": jwt, "name": name])
+                // authorizationCode нужен серверу, чтобы при удалении аккаунта отозвать вход через Apple
+                let code = cred.authorizationCode.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                let r: AppleToken = try await API.call("/login/apple", method: "POST", body: ["token": jwt, "name": name, "code": code])
                 await model.loggedIn(token: r.token)
             } catch {
                 errorText = error.localizedDescription

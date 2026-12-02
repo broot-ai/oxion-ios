@@ -254,7 +254,7 @@ struct ComposerView: View {
                             } label: { Label("Тема", systemImage: "number") }
                             Button { choosingWorkout = true } label: { Label("Прикрепить тренировку", systemImage: "dumbbell") }
                         }
-                    } label: { Image(systemName: "ellipsis") }
+                    } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё") }
                 }
             }
             .sheet(isPresented: $showParams) { PublishParamsSheet(replyTo: $replyTo) }
@@ -323,7 +323,7 @@ struct ComposerView: View {
                             let id = part.wrappedValue.id
                             parts.removeAll { $0.id == id }
                         } label: {
-                            Image(systemName: "xmark").font(.caption).foregroundStyle(Color.oxHint)
+                            Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.caption).foregroundStyle(Color.oxHint)
                         }
                     }
                 }
@@ -366,7 +366,7 @@ struct ComposerView: View {
                                         Button {
                                             part.wrappedValue.images.removeAll { $0.id == pick.id }
                                         } label: {
-                                            Image(systemName: "xmark")
+                                            Image(systemName: "xmark").accessibilityLabel("Закрыть")
                                                 .font(.caption.bold())
                                                 .padding(7)
                                                 .glassEffect(.regular, in: .circle)
@@ -409,7 +409,7 @@ struct ComposerView: View {
                 if isFirst, let w = workout {
                     HStack {
                         PostWorkoutCard(w: .object(["title": .string(w.title ?? "Тренировка"), "sets": .number(0)]))
-                        Button { workout = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.oxHint) }
+                        Button { workout = nil } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").foregroundStyle(Color.oxHint) }
                     }
                 }
                 HStack(spacing: 0) {

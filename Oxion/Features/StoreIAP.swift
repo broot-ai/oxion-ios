@@ -1,9 +1,9 @@
 import SwiftUI
 import StoreKit
 
-/// Подписка PRO через App Store (StoreKit 2).
-/// Покупку проверяет сервер: приложение отправляет подписанную Apple транзакцию (JWS) на /iap/apple.
-/// Работает только в сборке с платным аккаунтом разработчика (TestFlight / App Store).
+/// Все покупки OXION через App Store (StoreKit 2): PRO для тренеров, Premium и подарки Premium.
+/// Каждую транзакцию проверяет сервер: приложение отправляет подписанную Apple транзакцию (JWS) на /iap/apple.
+/// Оплата идёт с Apple ID — в окне покупки iOS сама предлагает карту из Apple Pay.
 @MainActor
 @Observable
 final class ProStore {
@@ -19,22 +19,30 @@ final class ProStore {
     /// Подписку можно разделить с семьёй (включается в App Store Connect у продукта)
     var familyShareable: Bool { product?.isFamilyShareable ?? false }
     private var listener: Task<Void, Never>?
+    private var cache: [String: Product] = [:]
 
-    private struct IapReply: Decodable { let ok: Bool?; let expiresAt: Double?; let paidUntil: Double? }
+    struct IapReply: Decodable {
+        struct Gift: Decodable { let chatId: Int?; let messageId: Int?; let until: Double? }
+        let ok: Bool?; let expiresAt: Double?; let paidUntil: Double?; let premium: Bool?; let gift: Gift?
+    }
 
-    /// Слушать продления и возвраты, которые приходят без участия пользователя
+    /// Слушать продления, возвраты и покупки, завершённые вне приложения
     func start() {
         guard listener == nil else { return }
         listener = Task {
             for await update in StoreKit.Transaction.updates {
-                await self.handle(update)
+                _ = await self.handle(update)
             }
+        }
+        // незавершённые транзакции (например, приложение закрылось во время покупки)
+        Task {
+            for await r in StoreKit.Transaction.unfinished { _ = await self.handle(r) }
         }
     }
 
     func load() async {
         start()
-        product = try? await Product.products(for: [Self.productId]).first
+        product = await products([Self.productId]).first
         loaded = true
         for await r in StoreKit.Transaction.currentEntitlements {
             if case .verified(let t) = r, t.productID == Self.productId, t.revocationDate == nil {
@@ -44,23 +52,35 @@ final class ProStore {
         }
     }
 
+    /// Товары App Store по id (с кэшем)
+    func products(_ ids: [String]) async -> [Product] {
+        let missing = ids.filter { cache[$0] == nil }
+        if !missing.isEmpty, let list = try? await Product.products(for: missing) {
+            for p in list { cache[p.id] = p }
+        }
+        return ids.compactMap { cache[$0] }
+    }
+
     @discardableResult
     func buy() async -> Bool {
         if product == nil { await load() }
-        guard let product else {
-            OxAlert.show(icon: "bag.badge.questionmark", tint: .orange, title: "Покупка недоступна",
-                         message: "Эта сборка установлена без App Store. Оплата через Apple работает в версии из TestFlight или App Store.")
-            return false
-        }
+        guard let product else { unavailable(); return false }
+        return await purchase(product) != nil
+    }
+
+    /// Купить любой товар. token — appAccountToken (для подарка: по нему сервер находит получателя)
+    func purchase(_ product: Product, token: UUID? = nil) async -> IapReply? {
         busy = true
         defer { busy = false }
         do {
-            let result = try await product.purchase()
+            var opts: Set<Product.PurchaseOption> = []
+            if let token { opts.insert(.appAccountToken(token)) }
+            let result = try await product.purchase(options: opts)
             switch result {
             case .success(let v):
                 return await handle(v)
             case .pending:
-                OxAlert.show(icon: "hourglass", title: "Покупка ожидает подтверждения", message: "Например, одобрения через «Семейный доступ».")
+                OxAlert.show(icon: "hourglass", title: "Покупка ожидает подтверждения", message: "Например, одобрения через «Семейный доступ». Мы начислим её, как только Apple подтвердит оплату.")
             case .userCancelled:
                 break
             @unknown default:
@@ -69,7 +89,12 @@ final class ProStore {
         } catch {
             OxAlert.error(error.localizedDescription)
         }
-        return false
+        return nil
+    }
+
+    func unavailable() {
+        OxAlert.show(icon: "bag.badge.questionmark", tint: .orange, title: "Покупка недоступна",
+                     message: "Не удалось связаться с App Store. Проверьте интернет и вход в Apple ID и попробуйте ещё раз.")
     }
 
     func restore() async {
@@ -77,28 +102,74 @@ final class ProStore {
         defer { busy = false }
         do { try await AppStore.sync() } catch { OxAlert.error(error.localizedDescription); return }
         var found = false
-        for await r in StoreKit.Transaction.currentEntitlements where r.unsafePayloadValue.productID == Self.productId {
-            found = await handle(r) || found
+        for await r in StoreKit.Transaction.currentEntitlements {
+            found = (await handle(r)) != nil || found
         }
+        await PremiumStatus.shared.refresh(force: true)
         OxAlert.show(icon: found ? "checkmark.seal.fill" : "info.circle.fill",
-                     title: found ? "Покупки восстановлены" : "Активной подписки нет")
+                     title: found ? "Покупки восстановлены" : "Активных подписок нет")
     }
 
     /// Отправить транзакцию на сервер и завершить её
-    @discardableResult
-    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async -> Bool {
-        guard case .verified(let t) = r else { return false }
+    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async -> IapReply? {
+        guard case .verified(let t) = r else { return nil }
         do {
             let reply: IapReply = try await API.call("/iap/apple", method: "POST",
                                                      body: ["jws": r.jwsRepresentation, "family": t.ownershipType == .familyShared])
-            activeUntil = t.expirationDate
-            familyShared = t.ownershipType == .familyShared
+            if t.productID == Self.productId {
+                activeUntil = t.expirationDate
+                familyShared = t.ownershipType == .familyShared
+            }
+            if reply.premium == true { PremiumStatus.shared.active = true }
             await t.finish()
-            return reply.ok == true
+            return reply
         } catch {
             // сервер недоступен — не завершаем транзакцию, StoreKit пришлёт её снова
-            return false
+            return nil
         }
+    }
+}
+
+/// Обязательная информация о подписке рядом с кнопкой покупки (App Review 3.1.2):
+/// срок, цена, автопродление, как отменить, ссылки на Условия и Политику, «Восстановить покупки».
+struct SubscriptionTerms: View {
+    var product: Product?
+    var fallbackTitle: String = "Подписка"
+    @State private var open: LegalDoc?
+    @State private var store = ProStore.shared
+
+    private var periodText: String {
+        guard let p = product?.subscription?.subscriptionPeriod else { return "" }
+        let n = p.value
+        switch p.unit {
+        case .day: return n == 7 ? "неделю" : "\(n) дн."
+        case .week: return n == 1 ? "неделю" : "\(n) нед."
+        case .month: return n == 1 ? "месяц" : n == 12 ? "год" : "\(n) мес."
+        case .year: return n == 1 ? "год" : "\(n) г."
+        @unknown default: return ""
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let product {
+                Text("\(product.displayName) — \(product.displayPrice) за \(periodText). Автопродление.")
+                    .font(.caption.weight(.semibold))
+            }
+            Text("Оплата спишется с Apple ID при подтверждении покупки. Подписка продлевается автоматически на тот же срок, если отключить автопродление не позднее чем за 24 часа до конца периода. Управлять и отменить: Настройки → Apple ID → Подписки.")
+                .font(.caption2)
+                .foregroundStyle(Color.oxHint)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                Button("Условия") { open = .terms }
+                Button("Конфиденциальность") { open = .privacy }
+                Spacer()
+                Button("Восстановить покупки") { Task { await store.restore() } }
+            }
+            .font(.caption.weight(.semibold))
+            .tint(Color.limeInk)
+        }
+        .sheet(item: $open) { d in NavigationStack { LegalDocView(doc: d) } }
     }
 }
 
@@ -114,7 +185,7 @@ struct ProPurchaseBlock: View {
             } label: {
                 HStack(spacing: 8) {
                     if store.busy { ProgressView() } else { Image(systemName: "apple.logo") }
-                    Text(store.product.map { "Оформить через App Store · \($0.displayPrice)" } ?? "Оформить через App Store")
+                    Text(store.product.map { "Оформить PRO · \($0.displayPrice)" } ?? "Оформить PRO")
                 }
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -131,15 +202,11 @@ struct ProPurchaseBlock: View {
                 Label("Можно разделить с семьёй — до 5 человек в «Семейном доступе»", systemImage: "person.3")
                     .font(.caption).foregroundStyle(Color.oxHint)
             }
-            HStack {
-                if let until = store.activeUntil {
-                    Text("Подписка до \(until.formatted(date: .abbreviated, time: .omitted))")
-                }
-                Spacer()
-                Button("Восстановить покупки") { Task { await store.restore() } }
+            if let until = store.activeUntil {
+                Text("Подписка активна до \(until.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption).foregroundStyle(Color.oxHint)
             }
-            .font(.caption)
-            .foregroundStyle(Color.oxHint)
+            SubscriptionTerms(product: store.product, fallbackTitle: "PRO")
         }
         .task { if !store.loaded { await store.load() } }
     }

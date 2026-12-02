@@ -169,7 +169,7 @@ struct SportMapView: View {
         .ignoresSafeArea()
         .overlay(alignment: .topLeading) {
             Button { close() } label: {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 46, height: 46)
+                Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.system(size: 17, weight: .semibold)).frame(width: 46, height: 46)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -193,7 +193,7 @@ struct SportMapView: View {
                 if my?.stores.isEmpty == false {
                     Divider().frame(width: 26)
                     Button { addShop = true } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").accessibilityLabel("Добавить")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(Color.limeInk)
                             .frame(width: 46, height: 46)
@@ -271,7 +271,7 @@ struct SportMapView: View {
                             .submitLabel(.search)
                             .onSubmit { Task { await search() } }
                         if !query.isEmpty {
-                            Button { query = ""; Task { await search() } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            Button { query = ""; Task { await search() } } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").foregroundStyle(.secondary) }
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
@@ -763,7 +763,7 @@ struct StorePageView: View {
         .background(Color.oxBg)
         .navigationTitle(store?.name ?? "Магазин")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } } }
         .sheet(item: Binding(get: { openProduct.map { AppModel.IdBox(id: $0) } }, set: { openProduct = $0?.id })) { b in
             NavigationStack { ProductView(productId: b.id, onCart: { _ in }) }
         }

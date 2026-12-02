@@ -408,7 +408,7 @@ struct LocatorView: View {
                     }
                     Spacer()
                     Button { onClose() } label: {
-                        Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 34, height: 34)
+                        Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.subheadline.weight(.bold)).frame(width: 34, height: 34)
                     }
                     .buttonStyle(.glass).buttonBorderShape(.circle)
                 }

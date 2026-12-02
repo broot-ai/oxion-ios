@@ -3,7 +3,7 @@ import UIKit
 import Observation
 
 /// Свои красивые «системные» окна в стиле iOS 26: стекло, иконка, крупные кнопки.
-/// Вызов из любого места: OxAlert.show(...), OxAlert.paymentsOff(), OxAlert.soon("Звонки")
+/// Вызов из любого места: OxAlert.show(...), OxAlert.error(...), OxAlert.confirm(...)
 struct OxAlertButton: Identifiable {
     enum Role { case normal, primary, destructive, cancel }
     let id = UUID()
@@ -52,18 +52,7 @@ enum OxAlert {
         AlertCenter.shared.show(OxAlertData(icon: icon, tint: tint, title: title, message: message, buttons: buttons))
     }
 
-    @MainActor
-    static func paymentsOff() {
-        show(icon: "creditcard.trianglebadge.exclamationmark", tint: Color(hex: 0xF0A030),
-             title: "Оплата не подключена",
-             message: "В тестовой версии приложения платежи пока не работают. Как только подключим оплату, здесь можно будет оплатить в один шаг.")
-    }
 
-    @MainActor
-    static func soon(_ what: String) {
-        show(icon: "sparkles", title: "\(what) — скоро",
-             message: "Этот раздел уже готовится. В тестовой версии он показывается, но действие пока недоступно.")
-    }
 
     @MainActor
     static func error(_ text: String) {

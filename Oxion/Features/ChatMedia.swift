@@ -579,7 +579,7 @@ struct ChatVideoView: View {
         .onTapGesture { full = true }
         .fullScreenCover(isPresented: $full) {
             if let url { VideoPlayer(player: AVPlayer(url: url)).ignoresSafeArea().overlay(alignment: .topTrailing) {
-                Button { full = false } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
+                Button { full = false } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 44, height: 44) }
                     .glassEffect(.regular.interactive(), in: .circle).padding()
             } }
         }

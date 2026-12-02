@@ -129,7 +129,7 @@ struct OxBottomSearchBar: View {
                 .textInputAutocapitalization(.never)
             if !text.isEmpty {
                 Button { text = ""; Haptic.tap() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .transition(.scale.combined(with: .opacity))

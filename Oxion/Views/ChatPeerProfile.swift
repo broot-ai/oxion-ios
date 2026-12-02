@@ -211,6 +211,11 @@ struct ChatPeerProfileView: View {
                 NavigationLink { UserProfileView(userId: peer.id) } label: {
                     Label("Профиль в ленте", systemImage: "person.crop.circle")
                 }
+                if peer.group == nil {
+                    Button(role: .destructive) { ReportFlow.present(.user, id: peer.id, name: peer.name) } label: {
+                        Label("Пожаловаться", systemImage: "exclamationmark.bubble")
+                    }
+                }
             } label: {
                 actionLabel("ellipsis", "ещё")
             }

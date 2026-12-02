@@ -31,7 +31,7 @@ struct FoodRoot: View {
             FoodHomeView(path: $path)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                        Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                     }
                 }
                 .navigationDestination(for: FoodDest.self) { d in
@@ -639,10 +639,10 @@ struct FoodCatalogView: View {
                     Picker("Сортировка", selection: $sort) {
                         Text("Новые").tag("new"); Text("Меньше калорий").tag("kcal"); Text("Больше белка").tag("protein"); Text("Дешевле").tag("price")
                     }
-                } label: { Image(systemName: "arrow.up.arrow.down") }
+                } label: { Image(systemName: "arrow.up.arrow.down").accessibilityLabel("Сортировка") }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { filters = true } label: { Image(systemName: "line.3.horizontal.decrease.circle") }
+                Button { filters = true } label: { Image(systemName: "line.3.horizontal.decrease.circle").accessibilityLabel("Фильтр") }
             }
         }
         .task(id: "\(query)|\(meal ?? "")|\(restaurant ?? 0)|\(kcalMax)|\(proteinMin)|\(noAllergens.sorted())|\(favOnly)|\(sort)") {

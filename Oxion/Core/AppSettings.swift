@@ -21,8 +21,13 @@ enum AppSettings {
     }
 
     static var serverURL: URL {
+        #if DEBUG
         var s = (UserDefaults.standard.string(forKey: "server_url") ?? defaultServer)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #else
+        // в релизе адрес сервера не меняется: иначе токен входа можно было бы «увести» на чужой сервер
+        var s = defaultServer
+        #endif
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.isEmpty { s = defaultServer }
         while s.hasSuffix("/") { s.removeLast() }
         if !s.hasPrefix("https://") && !s.hasPrefix("http://") { s = "https://" + s }

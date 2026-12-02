@@ -51,7 +51,7 @@ targets:
     info:
       path: Oxion/Info.plist
       properties:
-        CFBundleDisplayName: Oxion
+        CFBundleDisplayName: OXION
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
@@ -76,23 +76,20 @@ targets:
         NFCReaderUsageDescription: OXION читает NFC-метку клуба, чтобы отметить посещение.
         NSHealthShareUsageDescription: Oxion читает шаги, калории, дистанцию, сон, пульс покоя и вес из «Здоровья», чтобы показать прогресс вам и вашему тренеру.
         NSHealthUpdateUsageDescription: Oxion может сохранять ваши тренировки в «Здоровье».
-        NSLocationWhenInUseUsageDescription: Oxion использует геопозицию, чтобы показать тренеров рядом, а курьерам OXION FOOD — передавать клиенту своё положение.
+        NSLocationWhenInUseUsageDescription: OXION использует геопозицию, чтобы показать тренеров рядом, записать маршрут пробежки, а курьерам OXION FOOD — передавать клиенту своё положение.
         NSFaceIDUsageDescription: OXION использует Face ID для входа без пароля и чтобы закрывать фото прогресса, если вы включили эту защиту.
         NSAlarmKitUsageDescription: OXION ставит будильник на конец отдыха между подходами и напоминает о тренировках.
         NSBluetoothAlwaysUsageDescription: OXION подключает датчики пульса, часы и другие устройства по Bluetooth, чтобы показывать пульс во время тренировки.
         NSCalendarsWriteOnlyAccessUsageDescription: OXION добавляет занятия с тренером в ваш календарь, когда вы нажимаете «Добавить в Календарь».
         NSMotionUsageDescription: OXION считает шаги и определяет ходьбу и бег, чтобы предложить тренировку.
         NSAppleMusicUsageDescription: OXION включает музыку для тренировки из Apple Music.
-        NSLocationAlwaysAndWhenInUseUsageDescription: OXION записывает маршрут пробежки, даже когда экран выключен.
         NSLocationTemporaryUsageDescriptionDictionary:
           run: Точная геопозиция нужна, чтобы правильно посчитать дистанцию и темп пробежки.
         NSContactsUsageDescription: OXION показывает ваши контакты, чтобы вы могли пригласить друзей. Контакты не отправляются на сервер.
         NSPhotoLibraryAddUsageDescription: OXION сохраняет карточки прогресса и итогов тренировки в «Фото».
         NSNearbyInteractionUsageDescription: OXION показывает расстояние и направление до пользователей OXION рядом, если вы оба открыли поиск.
-        NSLocalNetworkUsageDescription: OXION ищет экраны и тренажёры в вашей сети Wi‑Fi, чтобы показать на них тренировку.
+        NSLocalNetworkUsageDescription: OXION находит рядом других пользователей OXION, когда вы оба открыли «Люди рядом».
         NSBonjourServices:
-          - _airplay._tcp
-          - _oxion._tcp
           - _oxion-near._tcp
           - _oxion-near._udp
         NSUserActivityTypes:

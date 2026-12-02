@@ -16,7 +16,8 @@ struct AppTextSize: ViewModifier {
 
     func body(content: Content) -> some View {
         if system {
-            content.dynamicTypeSize(...DynamicTypeSize.large)
+            // системный размер текста: поддерживаем вплоть до самого крупного «обычного» и первого размера для слабовидящих
+            content.dynamicTypeSize(...DynamicTypeSize.accessibility1)
         } else {
             content.dynamicTypeSize(Look.sizes[min(max(index, 0), Look.sizes.count - 1)])
         }

@@ -317,7 +317,7 @@ struct MyCardSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Сканировать QR-код") { scanning = true }
@@ -366,7 +366,7 @@ struct MyCardSheet: View {
                 }
                 ShareLink(item: current) { Label("Поделиться…", systemImage: "square.and.arrow.up") }
             } label: {
-                Image(systemName: "square.and.arrow.up").frame(width: 48, height: 48)
+                Image(systemName: "square.and.arrow.up").accessibilityLabel("Поделиться").frame(width: 48, height: 48)
             }
             .glassEffect(.regular.interactive(), in: .circle)
 
@@ -381,7 +381,7 @@ struct MyCardSheet: View {
             Spacer()
 
             Button { save() } label: {
-                Image(systemName: "arrow.down.to.line").frame(width: 48, height: 48)
+                Image(systemName: "arrow.down.to.line").accessibilityLabel("Скачать").frame(width: 48, height: 48)
             }
             .glassEffect(.regular.interactive(), in: .circle)
         }

@@ -147,7 +147,7 @@ struct FriendsActivityView: View {
                                 withAnimation { hidden.insert(s.id) }
                                 UserDefaults.standard.set(Array(hidden), forKey: "friends.hidden")
                             } label: {
-                                Image(systemName: "xmark.circle.fill").font(.title3).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
+                                Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").font(.title3).symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
                             }
                             .padding(8)
                         }

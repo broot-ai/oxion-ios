@@ -100,8 +100,10 @@ struct UserProfileView: View {
                                 Task { await toggle("block", !(u.blocked ?? false)) }
                             }
                         } label: { Label(u.blocked == true ? "Разблокировать" : "Заблокировать", systemImage: "hand.raised") }
+                        Button(role: .destructive) { ReportFlow.present(.user, id: u.id, name: u.name) } label: { Label("Пожаловаться", systemImage: "exclamationmark.bubble") }
                         ShareLink(item: (u.username.map { ProfileLink.string($0) } ?? AppSettings.serverURL.absoluteString + "/#u/\(u.id)")) { Label("Поделиться профилем", systemImage: "square.and.arrow.up") }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Ещё") }
+                    .accessibilityLabel("Ещё")
                 }
             }
         }
@@ -510,7 +512,7 @@ struct AICoachView: View {
                             items = []
                         }
                     }
-                } label: { Image(systemName: "trash") }
+                } label: { Image(systemName: "trash").accessibilityLabel("Удалить") }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -522,7 +524,7 @@ struct AICoachView: View {
                         .padding(.horizontal, 16).padding(.vertical, 11)
                         .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     Button { Task { await send() } } label: {
-                        Image(systemName: "arrow.up").font(.headline).frame(width: 44, height: 44)
+                        Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).frame(width: 44, height: 44)
                     }
                     .buttonStyle(.glassProminent)
                     .buttonBorderShape(.circle)
@@ -577,7 +579,10 @@ struct AICoachView: View {
     private func send() async {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        if !enabled && !local.useLocal { OxAlert.soon("ИИ-тренер"); return }
+        if !enabled && !local.useLocal {
+            OxAlert.show(icon: "sparkles", title: "ИИ-тренер на сервере выключен", message: "Включите режим «ИИ на iPhone» — он работает прямо на устройстве и ничего не отправляет на сервер.")
+            return
+        }
         text = ""
         withAnimation(.smooth(duration: 0.35)) {
             items.append(AIMessage(id: -Int(Date().timeIntervalSince1970), role: "user", content: t, plan: nil, createdAt: nil))

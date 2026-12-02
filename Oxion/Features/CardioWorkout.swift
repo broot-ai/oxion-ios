@@ -496,7 +496,7 @@ struct CardioHubView: View {
                         Button {
                             withAnimation { hideBanner = true }
                             UserDefaults.standard.set(true, forKey: "cardio.banner.hidden")
-                        } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.secondary) }
+                        } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.caption.bold()).foregroundStyle(.secondary) }
                     }
                     .padding(16)
                     .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -542,7 +542,7 @@ struct CardioHubView: View {
                     Haptic.tap(.medium)
                     launch = k
                 } label: {
-                    Image(systemName: "play.fill")
+                    Image(systemName: "play.fill").accessibilityLabel("Воспроизвести")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color.onLime)
                         .frame(width: 48, height: 48)
@@ -648,7 +648,7 @@ struct CardioGoalSheet: View {
 
     private func stepper(_ v: String, _ unit: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
         HStack(spacing: 24) {
-            Button { Haptic.tap(); minus() } label: { Image(systemName: "minus").font(.title.bold()).frame(width: 60, height: 60) }
+            Button { Haptic.tap(); minus() } label: { Image(systemName: "minus").accessibilityLabel("Уменьшить").font(.title.bold()).frame(width: 60, height: 60) }
                 .buttonStyle(.glass).buttonBorderShape(.circle)
             VStack(spacing: 0) {
                 Text(v).font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
@@ -656,7 +656,7 @@ struct CardioGoalSheet: View {
                 Text(unit).font(.headline).foregroundStyle(.secondary)
             }
             .frame(minWidth: 130)
-            Button { Haptic.tap(); plus() } label: { Image(systemName: "plus").font(.title.bold()).frame(width: 60, height: 60) }
+            Button { Haptic.tap(); plus() } label: { Image(systemName: "plus").accessibilityLabel("Добавить").font(.title.bold()).frame(width: 60, height: 60) }
                 .buttonStyle(.glass).buttonBorderShape(.circle)
         }
     }
@@ -690,7 +690,7 @@ struct CardioSessionView: View {
         .overlay(alignment: .topLeading) {
             if e.phase == .countdown || e.phase == .idle {
                 Button { e.cancel(); dismiss() } label: {
-                    Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                    Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.glass).buttonBorderShape(.circle)
                 .padding(.leading, 20)

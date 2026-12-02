@@ -93,7 +93,7 @@ struct FoodCheckoutView: View {
             HStack(spacing: 10) {
                 if step > 0 {
                     Button { Haptic.tap(.light); withAnimation(.spring(duration: 0.4)) { step -= 1 } } label: {
-                        Image(systemName: "chevron.left").font(.headline).frame(width: 54, height: 54).background(FD.surface, in: Circle())
+                        Image(systemName: "chevron.left").accessibilityLabel("Назад").font(.headline).frame(width: 54, height: 54).background(FD.surface, in: Circle())
                     }
                     .buttonStyle(.plain)
                 }

@@ -181,7 +181,7 @@ struct LabelScannerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { openDiary = true } label: { Image(systemName: "fork.knife.circle") }
+                Button { openDiary = true } label: { Image(systemName: "fork.knife.circle").accessibilityLabel("Питание") }
             }
         }
         .navigationDestination(isPresented: $openDiary) { FoodDiaryView() }
@@ -278,7 +278,7 @@ struct LabelScannerView: View {
                 plate.append(PlateItem(title: "Продукт с этикетки", per100: FoodMacros(kcal: n.kcal ?? 0, protein: n.protein ?? 0, fat: n.fat ?? 0, carbs: n.carbs ?? 0),
                                        fixed: nil, grams: 100, baseGrams: 100, verdict: nil, reason: nil, tip: nil, source: "label"))
                 Haptic.tap()
-            } label: { Image(systemName: "plus") }
+            } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }
                 .buttonStyle(.glass)
         }
         .padding(12)
@@ -543,7 +543,7 @@ struct FoodDiaryView: View {
         .toolbar {
             if own {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { scan = true } label: { Image(systemName: "text.viewfinder") }
+                    Button { scan = true } label: { Image(systemName: "text.viewfinder").accessibilityLabel("Сканировать") }
                 }
             }
         }
@@ -555,11 +555,11 @@ struct FoodDiaryView: View {
 
     private var dayBar: some View {
         HStack {
-            Button { shift(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.glass)
+            Button { shift(-1) } label: { Image(systemName: "chevron.left").accessibilityLabel("Назад") }.buttonStyle(.glass)
             Spacer()
             Text(RU.human(RU.dayFormatter.string(from: date))).font(.headline)
             Spacer()
-            Button { shift(1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.glass)
+            Button { shift(1) } label: { Image(systemName: "chevron.right").accessibilityLabel("Далее") }.buttonStyle(.glass)
                 .disabled(Calendar.current.isDateInToday(date))
         }
     }
@@ -630,7 +630,7 @@ struct FoodDiaryView: View {
                     if own {
                         Menu {
                             Button("Удалить", systemImage: "trash", role: .destructive) { Task { await delete(e) } }
-                        } label: { Image(systemName: "ellipsis").frame(width: 24, height: 24) }
+                        } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё").frame(width: 24, height: 24) }
                             .foregroundStyle(Color.oxHint)
                     }
                 }

@@ -108,10 +108,10 @@ struct NewMessageSheet: View {
                             Text("по времени захода").tag("seen")
                             Text("по имени").tag("name")
                         }
-                    } label: { Image(systemName: "line.3.horizontal.decrease") }
+                    } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel("Фильтр") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
             }
             .task { await loadContacts() }

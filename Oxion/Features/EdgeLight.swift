@@ -324,7 +324,7 @@ struct RingLightScreen: View {
         VStack(spacing: 14) {
             HStack {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.headline).frame(width: 46, height: 46)
+                    Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 46, height: 46)
                 }
                 .glassEffect(.regular.interactive(), in: .circle)
                 Spacer()

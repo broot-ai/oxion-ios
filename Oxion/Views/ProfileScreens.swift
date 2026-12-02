@@ -94,25 +94,10 @@ struct SubscriptionView: View {
                     }
                 }
 
-                VStack(spacing: 4) {
-                    Text("\(model.meta?.subPrice ?? 990) ₽")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                    Text("за \(model.meta?.subDays ?? 30) дней размещения")
-                        .foregroundStyle(Color.oxHint)
-                }
+                // цена и срок — только из App Store (StoreKit); других способов оплаты размещения в приложении нет
                 ProPurchaseBlock {
                     Task { t = try? await API.call("/my/trainer") as MyTrainer }
                 }
-                Button {
-                    OxAlert.paymentsOff()
-                } label: {
-                    Text(t?.published == true ? "Продлить размещение" : "Оплатить и опубликовать")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.regular).lineLimit(1).minimumScaleFactor(0.75)
                 NavigationLink {
                     TrainerEditView()
                 } label: {
@@ -630,11 +615,11 @@ struct MyCoachView: View {
                             Spacer()
                             Button {
                                 booking = t
-                            } label: { Image(systemName: "calendar.badge.plus") }
+                            } label: { Image(systemName: "calendar.badge.plus").accessibilityLabel("Добавить в календарь") }
                                 .buttonStyle(.glass)
                             Button {
                                 Task { await openChat(t) }
-                            } label: { Image(systemName: "bubble.left.fill") }
+                            } label: { Image(systemName: "bubble.left.fill").accessibilityLabel("Написать сообщение") }
                                 .buttonStyle(.glass)
                         }
                         .padding(14)
@@ -661,7 +646,7 @@ struct MyCoachView: View {
                                                 Task { if await BookingStore.shared.cancel(x.id, late: false) { await load() } }
                                             }
                                         } label: { Label("Отменить запись", systemImage: "xmark") }
-                                    } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Ещё").font(.title3) }
                                 }
                             }
                         }
@@ -772,20 +757,20 @@ struct ClientsView: View {
                                 Text("\(n)").font(.caption.bold()).foregroundStyle(.black).padding(6).background(Color.lime, in: Circle())
                             }
                             if c.status == "pending" {
-                                Button { Task { await decide(c.id, false) } } label: { Image(systemName: "xmark") }
+                                Button { Task { await decide(c.id, false) } } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                                     .buttonStyle(.glass)
-                                Button { Task { await decide(c.id, true) } } label: { Image(systemName: "checkmark") }
+                                Button { Task { await decide(c.id, true) } } label: { Image(systemName: "checkmark").accessibilityLabel("Готово") }
                                     .buttonStyle(.glassProminent).tint(Color.lime)
                             }
                             if c.status != "pending" {
                                 Button {
                                     food = ChatRef(id: c.id, name: c.name ?? "Клиент")
-                                } label: { Image(systemName: "fork.knife") }
+                                } label: { Image(systemName: "fork.knife").accessibilityLabel("Питание") }
                                     .buttonStyle(.glass)
                             }
                             Button {
                                 Task { await openChat(c) }
-                            } label: { Image(systemName: "bubble.left.fill") }
+                            } label: { Image(systemName: "bubble.left.fill").accessibilityLabel("Написать сообщение") }
                                 .buttonStyle(.glass)
                         }
                         .padding(14)
@@ -962,8 +947,8 @@ struct HealthView: View {
                              message: "Если вы не разрешили доступ, включите его: Настройки → Здоровье → Доступ к данным → Oxion.")
             }
         } catch {
-            OxAlert.show(icon: "heart.slash.fill", tint: Color(hex: 0xFF5A4E), title: "Прямой доступ пока закрыт",
-                         message: "Тестовая установка через Sideloadly не дала приложению право на «Здоровье». Можно подключиться через команду iPhone «Здоровье • Oxion» — данные будут приходить так же.",
+            OxAlert.show(icon: "heart.slash.fill", tint: Color(hex: 0xFF5A4E), title: "Нет доступа к «Здоровью»",
+                         message: "iOS не дала доступ к «Здоровью». Проверьте: Настройки → Здоровье → Доступ к данным → OXION. Можно также подключиться через команду iPhone «Здоровье • Oxion».",
                          buttons: [OxAlertButton(title: "Подключить через Команды", role: .primary) { Task { await shortcut() } },
                                    OxAlertButton(title: "Закрыть", role: .cancel)])
         }
@@ -1133,7 +1118,7 @@ struct WorkView: View {
 
     private func courierAction() {
         switch me?.courier?.status {
-        case "active": OxAlert.soon("Кабинет курьера")
+        case "active": OxAlert.show(icon: "bicycle", title: "Вы курьер OXION", message: "Новые заказы на доставку приходят в Telegram-бот OXION — там вы их принимаете и закрываете.")
         case "pending": OxAlert.show(icon: "hourglass", title: "Заявка на проверке", message: "Владельцы Oxion проверят заявку и пришлют ответ в бота.")
         default: applying = true
         }
@@ -1262,6 +1247,20 @@ struct PlatformView: View {
                         }
                         .controlSize(.regular).lineLimit(1).minimumScaleFactor(0.75)
                     }
+                    NavigationLink { AdminReportsView() } label: {
+                        HStack {
+                            IconBubble(icon: "exclamationmark.bubble.fill", size: 38)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Жалобы пользователей").font(.headline)
+                                Text("Разбирать в течение 24 часов").font(.caption).foregroundStyle(Color.oxHint)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.oxHint)
+                        }
+                        .padding(14)
+                        .oxCardBG(18)
+                    }
+                    .buttonStyle(.plain)
                     NavigationLink { MapPlacesAdminView() } label: {
                         HStack {
                             IconBubble(icon: "map.fill", size: 38)
@@ -1404,7 +1403,7 @@ struct TicketView: View {
                     .padding(.horizontal, 16).padding(.vertical, 11)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
                 Button { Task { await send() } } label: {
-                    Image(systemName: "arrow.up").font(.headline).frame(width: 44, height: 44)
+                    Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)

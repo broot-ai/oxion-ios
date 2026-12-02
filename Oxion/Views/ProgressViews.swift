@@ -53,7 +53,7 @@ struct ProgressHubView: View {
         .navigationTitle("Прогресс")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { privacy = true } label: { Image(systemName: "lock.shield") }
+                Button { privacy = true } label: { Image(systemName: "lock.shield").accessibilityLabel("Защита") }
             }
         }
         .sheet(isPresented: $addPhoto) { AddProgressPhotoSheet() }
@@ -97,7 +97,7 @@ struct ProgressHubView: View {
     private var photosSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             header("Фото тела", sub: "\(store.photos.count)") {
-                Button { addPhoto = true } label: { Image(systemName: "plus") }
+                Button { addPhoto = true } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }
                     .buttonStyle(.glass)
             }
             if store.faceLock && !store.unlocked {
@@ -162,7 +162,7 @@ struct ProgressHubView: View {
     private var weightSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             header("Вес", sub: weights.last.map { "\(fmt($0.kg)) кг" } ?? "") {
-                Button { addWeight = true } label: { Image(systemName: "plus") }.buttonStyle(.glass)
+                Button { addWeight = true } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }.buttonStyle(.glass)
             }
             box {
                 if weights.count < 2 {
@@ -197,7 +197,7 @@ struct ProgressHubView: View {
     private var measureSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             header("Замеры", sub: "см") {
-                Button { addMeasure = true } label: { Image(systemName: "plus") }.buttonStyle(.glass)
+                Button { addMeasure = true } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }.buttonStyle(.glass)
             }
             box {
                 if store.measurements.isEmpty {
@@ -510,7 +510,7 @@ struct PhotoViewer: View {
             }
             VStack {
                 HStack {
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 40, height: 40) }
                         .glassEffect(.regular.interactive(), in: .circle)
                     Spacer()
                     VStack(spacing: 0) {
@@ -526,7 +526,7 @@ struct PhotoViewer: View {
                             ProgressStore.shared.delete(photo)
                             dismiss()
                         }
-                    } label: { Image(systemName: "trash").font(.headline).frame(width: 40, height: 40) }
+                    } label: { Image(systemName: "trash").accessibilityLabel("Удалить").font(.headline).frame(width: 40, height: 40) }
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .padding()
@@ -552,7 +552,7 @@ struct BeforeAfterView: View {
             Color.black.ignoresSafeArea()
             VStack(spacing: 14) {
                 HStack {
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 40, height: 40) }
                         .glassEffect(.regular.interactive(), in: .circle)
                     Spacer()
                     Text("До и после").font(.headline)
@@ -909,7 +909,7 @@ struct ReplayPlayerView: View {
                     Image("ox-logo").resizable().scaledToFit().frame(width: 22, height: 28)
                     Text("Progress Replay").font(.subheadline.bold())
                     Spacer()
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 36, height: 36) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 36, height: 36) }
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .padding(.horizontal, 12)

@@ -394,6 +394,8 @@ enum Muscles {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @State private var rulesNeeded = false
+    private struct TermsState: Decodable { let accepted: Bool }
 
     var body: some View {
         Group {
@@ -411,6 +413,12 @@ struct RootView: View {
                     NotRegisteredView()
                 } else {
                     MainTabView()
+                        // Правила сообщества: явное согласие один раз (сервер помнит)
+                        .task(id: model.me?.id) {
+                            guard model.me != nil, let t: TermsState = try? await API.call("/me/terms") else { return }
+                            rulesNeeded = !t.accepted
+                        }
+                        .fullScreenCover(isPresented: $rulesNeeded) { CommunityRulesGate { rulesNeeded = false } }
                 }
             }
         }

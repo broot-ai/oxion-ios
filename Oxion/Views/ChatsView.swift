@@ -240,7 +240,7 @@ struct ChatsView: View {
                 }
                 if !editing {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { newChat = true } label: { Image(systemName: "square.and.pencil") }
+                        Button { newChat = true } label: { Image(systemName: "square.and.pencil").accessibilityLabel("Написать") }
                             .accessibilityLabel("Написать сообщение")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
@@ -252,7 +252,7 @@ struct ChatsView: View {
                             Toggle(isOn: Binding(get: { protectAll }, set: { v in Task { await setProtectAll(v) } })) {
                                 Label("Защищать все мои чаты от снимков", systemImage: "lock.shield")
                             }
-                        } label: { Image(systemName: "ellipsis") }
+                        } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё") }
                     }
                 }
             }
@@ -980,7 +980,7 @@ struct ChatView: View {
                     Button {
                         replyTo = nil
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
+                        Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -996,7 +996,7 @@ struct ChatView: View {
                 Button {
                     attaching = true
                 } label: {
-                    Image(systemName: "paperclip")
+                    Image(systemName: "paperclip").accessibilityLabel("Прикрепить")
                         .font(.title3)
                         .frame(width: 44, height: 44)
                 }
@@ -1226,6 +1226,13 @@ struct ChatView: View {
                                 Task { await remove(m) }
                             } label: {
                                 Label("Удалить", systemImage: "trash")
+                            }
+                        }
+                        if !m.mine && m.deleted != true {
+                            Button(role: .destructive) {
+                                ReportFlow.present(.message, id: m.id, userId: m.fromId ?? peer?.id, name: peer?.name)
+                            } label: {
+                                Label("Пожаловаться", systemImage: "exclamationmark.bubble")
                             }
                         }
     }
@@ -1622,7 +1629,7 @@ struct CallScreen: View {
                     Spacer()
                     if m.video && m.phase != .incoming {
                         Button { m.flipCamera() } label: {
-                            Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).foregroundStyle(.white)
+                            Image(systemName: "arrow.triangle.2.circlepath.camera").accessibilityLabel("Сменить камеру").font(.headline).foregroundStyle(.white)
                                 .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
                         }
                     }
@@ -1783,9 +1790,15 @@ struct PlainComposer: View {
 }
 
 enum ScreenCorner {
-    /// скругление углов экрана этого iPhone
+    /// скругление углов экрана iPhone (только публичные API): оценка по размеру экрана
     static let radius: CGFloat = {
-        if let r = UIScreen.main.value(forKey: "_displayCornerRadius") as? CGFloat, r > 0 { return r }
-        return 55
+        let b = UIScreen.main.bounds
+        let w = min(b.width, b.height), h = max(b.width, b.height)
+        guard h / w > 2 else { return 0 }              // iPhone SE и другие с кнопкой «Домой» — прямые углы
+        switch w {
+        case 402...: return 62                         // 16 Pro, 16 Pro Max, 17 Pro…
+        case 393..<402: return 55                      // 14 Pro – 16
+        default: return 47                             // 12–14
+        }
     }()
 }

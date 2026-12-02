@@ -421,7 +421,7 @@ struct StoryEditorView: View {
                     audioPlayer?.isMuted = st.muted
                 } label: { Image(systemName: st.muted ? "speaker.slash" : "speaker.wave.2") }
             }
-            Button { Task { await saveToPhotos() } } label: { Image(systemName: "arrow.down.to.line") }
+            Button { Task { await saveToPhotos() } } label: { Image(systemName: "arrow.down.to.line").accessibilityLabel("Скачать") }
         }
         .font(.system(size: 20, weight: .medium))
         .foregroundStyle(.white)
@@ -665,7 +665,7 @@ struct StoryEditorView: View {
                             Button { addShape(s) } label: { Label(s.title, systemImage: s.icon) }
                         }
                     } label: {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                        Image(systemName: "plus").accessibilityLabel("Добавить").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                             .frame(width: 36, height: 36).background(.white.opacity(0.22), in: Circle())
                     }
                     .frame(width: 44, height: 44)
@@ -1244,12 +1244,12 @@ struct StoryTextEditor: View {
                 VStack {
                     HStack {
                         Button { cancel() } label: {
-                            Image(systemName: "xmark").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44)
+                            Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).foregroundStyle(.white).frame(width: 44, height: 44)
                         }
                         .glassEffect(.regular.interactive(), in: .circle)
                         Spacer()
                         Button { close() } label: {
-                            Image(systemName: "checkmark").font(.headline.bold()).foregroundStyle(Color.onLime)
+                            Image(systemName: "checkmark").accessibilityLabel("Готово").font(.headline.bold()).foregroundStyle(Color.onLime)
                                 .frame(width: 44, height: 44).background(Color.lime, in: Circle())
                         }
                     }

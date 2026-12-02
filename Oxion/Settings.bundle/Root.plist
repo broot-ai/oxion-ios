@@ -5,76 +5,112 @@
 	<key>PreferenceSpecifiers</key>
 	<array>
 		<dict>
-			<key>Type</key><string>PSGroupSpecifier</string>
-			<key>Title</key><string>Приложение</string>
+			<key>Title</key>
+			<string>Приложение</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSToggleSwitchSpecifier</string>
-			<key>Title</key><string>Тактильный отклик</string>
-			<key>Key</key><string>haptics</string>
-			<key>DefaultValue</key><true/>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>haptics</string>
+			<key>Title</key>
+			<string>Тактильный отклик</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSMultiValueSpecifier</string>
-			<key>Title</key><string>Сила вибрации</string>
-			<key>Key</key><string>haptic_level</string>
-			<key>DefaultValue</key><string>normal</string>
+			<key>DefaultValue</key>
+			<string>normal</string>
+			<key>Key</key>
+			<string>haptic_level</string>
+			<key>Title</key>
+			<string>Сила вибрации</string>
 			<key>Titles</key>
-			<array><string>Выключена</string><string>Мягкая</string><string>Обычная</string><string>Сильная</string></array>
+			<array>
+				<string>Выключена</string>
+				<string>Мягкая</string>
+				<string>Обычная</string>
+				<string>Сильная</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
 			<key>Values</key>
-			<array><string>off</string><string>soft</string><string>normal</string><string>strong</string></array>
+			<array>
+				<string>off</string>
+				<string>soft</string>
+				<string>normal</string>
+				<string>strong</string>
+			</array>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSToggleSwitchSpecifier</string>
-			<key>Title</key><string>Звуки</string>
-			<key>Key</key><string>sounds</string>
-			<key>DefaultValue</key><true/>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>sounds</string>
+			<key>Title</key>
+			<string>Звуки</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSToggleSwitchSpecifier</string>
-			<key>Title</key><string>Встряхнуть — визитка с QR</string>
-			<key>Key</key><string>shake_card</string>
-			<key>DefaultValue</key><true/>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>shake_card</string>
+			<key>Title</key>
+			<string>Встряхнуть — визитка с QR</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSToggleSwitchSpecifier</string>
-			<key>Title</key><string>Автозагрузка фото в ленте</string>
-			<key>Key</key><string>autoload_photos</string>
-			<key>DefaultValue</key><true/>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>autoload_photos</string>
+			<key>Title</key>
+			<string>Автозагрузка фото в ленте</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSMultiValueSpecifier</string>
-			<key>Title</key><string>Лента при запуске</string>
-			<key>Key</key><string>start_feed</string>
-			<key>DefaultValue</key><string>foryou</string>
+			<key>DefaultValue</key>
+			<string>foryou</string>
+			<key>Key</key>
+			<string>start_feed</string>
+			<key>Title</key>
+			<string>Лента при запуске</string>
 			<key>Titles</key>
-			<array><string>Для вас</string><string>Подписки</string><string>Мой город</string></array>
+			<array>
+				<string>Для вас</string>
+				<string>Подписки</string>
+				<string>Мой город</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
 			<key>Values</key>
-			<array><string>foryou</string><string>following</string><string>city</string></array>
+			<array>
+				<string>foryou</string>
+				<string>following</string>
+				<string>city</string>
+			</array>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSGroupSpecifier</string>
-			<key>Title</key><string>Сервер</string>
-			<key>FooterText</key><string>Меняйте, только если поддержка Oxion попросила. После изменения перезапустите приложение.</string>
+			<key>Title</key>
+			<string>О приложении</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
 		</dict>
 		<dict>
-			<key>Type</key><string>PSTextFieldSpecifier</string>
-			<key>Title</key><string>Адрес</string>
-			<key>Key</key><string>server_url</string>
-			<key>DefaultValue</key><string>https://fit-app.brootai.workers.dev</string>
-			<key>KeyboardType</key><string>URL</string>
-			<key>AutocapitalizationType</key><string>None</string>
-			<key>AutocorrectionType</key><string>No</string>
-		</dict>
-		<dict>
-			<key>Type</key><string>PSGroupSpecifier</string>
-			<key>Title</key><string>О приложении</string>
-		</dict>
-		<dict>
-			<key>Type</key><string>PSTitleValueSpecifier</string>
-			<key>Title</key><string>Версия</string>
-			<key>Key</key><string>app_version</string>
-			<key>DefaultValue</key><string>1.0.0</string>
+			<key>DefaultValue</key>
+			<string>1.0.0</string>
+			<key>Key</key>
+			<string>app_version</string>
+			<key>Title</key>
+			<string>Версия</string>
+			<key>Type</key>
+			<string>PSTitleValueSpecifier</string>
 		</dict>
 	</array>
 </dict>

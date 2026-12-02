@@ -124,7 +124,7 @@ struct TeamChallengesSection: View {
                     Spacer()
                     if canCreate {
                         Button { creating = true } label: {
-                            Image(systemName: "plus").font(.headline.weight(.bold)).foregroundStyle(Color.onLime)
+                            Image(systemName: "plus").accessibilityLabel("Добавить").font(.headline.weight(.bold)).foregroundStyle(Color.onLime)
                                 .frame(width: 36, height: 36).background(Color.lime, in: Circle())
                         }
                     }
@@ -237,7 +237,7 @@ struct TeamChallengeDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(role: .destructive) { remove() } label: { Label("Удалить челлендж", systemImage: "trash") }
-                    } label: { Image(systemName: "ellipsis") }
+                    } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё") }
                 }
             }
         }

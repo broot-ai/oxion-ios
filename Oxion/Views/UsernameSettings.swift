@@ -75,7 +75,7 @@ struct UsernameSettingsView: View {
                         }
                     if !text.isEmpty {
                         Button { text = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                            Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").foregroundStyle(.tertiary)
                         }
                         .buttonStyle(.plain)
                     }

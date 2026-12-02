@@ -120,7 +120,7 @@ struct TrainersView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { model.showFavorites = true } label: { Image(systemName: "heart") }
+                    Button { model.showFavorites = true } label: { Image(systemName: "heart").accessibilityLabel("Нравится") }
                         .accessibilityLabel("Избранные")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -131,7 +131,7 @@ struct TrainersView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        Image(systemName: "arrow.up.arrow.down").accessibilityLabel("Сортировка")
                     }
                 }
             }
@@ -180,7 +180,7 @@ struct TrainersView: View {
             }
             Spacer()
             Button { showFilters = true } label: {
-                Image(systemName: "line.3.horizontal.decrease")
+                Image(systemName: "line.3.horizontal.decrease").accessibilityLabel("Фильтр")
                     .font(.headline)
                     .frame(width: 46, height: 46)
                     .overlay(alignment: .topTrailing) {
@@ -740,7 +740,7 @@ struct TrainerDetailView: View {
             NavigationStack {
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        ForEach(t?.reviews ?? []) { ReviewRow(r: $0) }
+                        ForEach(t?.reviews ?? []) { ReviewRow(r: $0, trainerId: id) }
                     }
                     .padding(16)
                 }
@@ -987,7 +987,7 @@ struct TrainerDetailView: View {
                 Text(t.canReview == true ? "Пока нет отзывов — станьте первым" : "Пока нет отзывов. Отзыв можно оставить после занятия.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            ForEach(reviews.prefix(3)) { ReviewRow(r: $0) }
+            ForEach(reviews.prefix(3)) { ReviewRow(r: $0, trainerId: id) }
             if t.canReview == true {
                 Button { reviewing = true } label: {
                     Label(t.myReview == nil ? "Оставить отзыв" : "Изменить мой отзыв", systemImage: "star.bubble")
@@ -1053,6 +1053,7 @@ struct StarsView: View {
 
 struct ReviewRow: View {
     let r: TrainerReview
+    var trainerId: Int? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -1082,6 +1083,13 @@ struct ReviewRow: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contextMenu {
+            if let tid = trainerId {
+                Button(role: .destructive) { ReportFlow.present(.review, id: tid, userId: r.userId, name: r.name) } label: {
+                    Label("Пожаловаться на отзыв", systemImage: "exclamationmark.bubble")
+                }
+            }
+        }
     }
 }
 

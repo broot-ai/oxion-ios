@@ -293,7 +293,7 @@ struct StoryCameraScreen: View {
                 Image(systemName: cam.flash ? "bolt.fill" : "bolt.slash.fill")
                     .foregroundStyle(cam.flash ? Color.yellow : .white)
             }
-            Button { onClose() } label: { Image(systemName: "xmark") }
+            Button { onClose() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
         }
         .font(.system(size: 22, weight: .semibold))
         .foregroundStyle(.white)

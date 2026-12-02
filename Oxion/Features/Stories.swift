@@ -435,7 +435,7 @@ struct StoryViewer: View {
         let k = max(size.width / 9, size.height / 16)
         let dw = 9 * k, dh = 16 * k
         let ox = (size.width - dw) / 2, oy = (size.height - dh) / 2
-        let r = l.rect ?? [0.25, 0.3, 0.5, 0.35]
+        let r = (l.rect?.count == 4 ? l.rect : nil) ?? [0.25, 0.3, 0.5, 0.35]
         let frame = CGRect(x: ox + r[0] * dw, y: oy + r[1] * dh, width: r[2] * dw, height: r[3] * dh)
         ZStack {
             Color.clear
@@ -518,11 +518,22 @@ struct StoryViewer: View {
                     Menu {
                         Button(role: .destructive) { askDelete(s) } label: { Label("Удалить историю", systemImage: "trash") }
                     } label: {
-                        Image(systemName: "ellipsis").frame(width: 32, height: 32)
+                        Image(systemName: "ellipsis").accessibilityLabel("Ещё").frame(width: 32, height: 32)
                     }
+                    .accessibilityLabel("Ещё")
+                } else if let u = group?.user {
+                    Menu {
+                        Button(role: .destructive) {
+                            paused = true
+                            ReportFlow.present(.story, id: s.id, userId: u.id, name: u.name)
+                        } label: { Label("Пожаловаться", systemImage: "exclamationmark.bubble") }
+                    } label: {
+                        Image(systemName: "ellipsis").accessibilityLabel("Ещё").frame(width: 32, height: 32)
+                    }
+                    .accessibilityLabel("Ещё")
                 }
                 Button { close() } label: {
-                    Image(systemName: "xmark").font(.headline).frame(width: 32, height: 32)
+                    Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 32, height: 32)
                 }
             }
         }
@@ -546,7 +557,7 @@ struct StoryViewer: View {
                     .font(.subheadline.weight(.semibold))
                 }
                 Spacer()
-                Button { askDelete(s) } label: { Image(systemName: "trash").font(.title3) }
+                Button { askDelete(s) } label: { Image(systemName: "trash").accessibilityLabel("Удалить").font(.title3) }
             } else {
                 TextField("Ответить сообщением…", text: $reply)
                     .focused($replyFocus)
@@ -556,7 +567,7 @@ struct StoryViewer: View {
                     .overlay(Capsule().stroke(.white.opacity(0.45), lineWidth: 1))
                 if !reply.trimmingCharacters(in: .whitespaces).isEmpty {
                     Button { sendReply(s) } label: {
-                        Image(systemName: "arrow.up").font(.headline).foregroundStyle(.black)
+                        Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).foregroundStyle(.black)
                             .frame(width: 40, height: 40).background(Color.lime, in: Circle())
                     }
                 } else {
@@ -1060,7 +1071,7 @@ struct StoryShareSheet: View {
                                 Spacer()
                                 if p == .close || p == .selected {
                                     Button { if p == .close { pickClose = true } else { pickSelected = true } } label: {
-                                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                                        Image(systemName: "chevron.right").accessibilityLabel("Далее").font(.footnote.bold()).foregroundStyle(.tertiary)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -1083,7 +1094,7 @@ struct StoryShareSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
             }
             .safeAreaInset(edge: .bottom) {

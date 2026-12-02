@@ -154,7 +154,7 @@ struct InboxView: View {
                     }
                     .buttonStyle(.glass)
                     Button { Task { await decide(u.id, accept: false) } } label: {
-                        Image(systemName: "xmark").frame(width: 30)
+                        Image(systemName: "xmark").accessibilityLabel("Закрыть").frame(width: 30)
                     }
                     .buttonStyle(.glass)
                     .accessibilityLabel("Отклонить")

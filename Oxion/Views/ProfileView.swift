@@ -162,7 +162,7 @@ struct ProfileView: View {
                     }
                     Button(role: .destructive) {
                         OxAlert.confirm(icon: "person.crop.circle.badge.xmark", title: "Удалить аккаунт?",
-                                        message: "Дневник, вес, фото прогресса, анкета тренера и записи будут удалены с сервера. Это нельзя отменить.",
+                                        message: "Профиль, дневник, питание, данные «Здоровья», фото, публикации, истории и сообщения будут удалены с сервера, вход через Apple будет отозван. Это нельзя отменить.\n\nПодписка App Store (Premium или PRO) не отменяется удалением аккаунта — отмените её в Настройки → Apple ID → Подписки.",
                                         action: "Удалить навсегда", destructive: true) {
                             Task {
                                 do {
@@ -271,6 +271,7 @@ struct ProfileView: View {
             list.append(OxSearchItem("Цвет профиля", S, "paintpalette.fill", Color(hex: 0xB2EE37), ["цвет", "профиль", "фон профиля", "оформление профиля"], push: { ProfileColorSettingsView() }))
             list.append(OxSearchItem("Звонки", S, "phone.fill", Color(hex: 0x34C759), ["звонки", "callkit", "интеграция", "история вызовов", "экран блокировки"], push: { CallSettingsView() }))
             list.append(OxSearchItem("Блокировка и Face ID", S, "lock.fill", Color(hex: 0x34C759), ["блокировка", "автоблокировка", "face id", "код", "пароль", "переключатель", "скрыть", "приватность"], push: { AppLockSettingsView() }))
+            list.append(OxSearchItem("ИИ и данные", S, "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF), ["ии", "искусственный интеллект", "согласие", "данные", "нейросеть", "здоровье ии"], push: { AIConsentSettingsView() }))
             list.append(OxSearchItem("ИИ-ассистенты (MCP)", S, "sparkles", Color(hex: 0x8E5CF7), ["ии", "mcp", "claude", "chatgpt", "ассистент", "нейросеть", "cursor", "подключить"], push: { McpSettingsView() }))
             list.append(OxSearchItem("Оформление", S, "paintbrush.fill", Color(hex: 0x8E7CFF), ["тема", "темная", "светлая", "иконка приложения", "шрифт", "размер текста", "пузыри", "цвет"], push: { AppearanceSettingsView() }))
             list.append(OxSearchItem("Обои чата", S, "photo.artframe", Color(hex: 0x8E7CFF), ["обои", "фон чата", "wallpaper", "узор"], push: { ChatWallpaperSettingsView() }))
@@ -447,6 +448,7 @@ struct AppSettingsHubView: View {
                 link("Оформление", "paintbrush.fill", Color(hex: 0x8E7CFF)) { AppearanceSettingsView() }
                 link("Цвет профиля", "paintpalette.fill", Color(hex: 0xB2EE37)) { ProfileColorSettingsView() }
                 link("Блокировка и Face ID", "lock.fill", Color(hex: 0x34C759)) { AppLockSettingsView() }
+                link("ИИ и данные", "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF)) { AIConsentSettingsView() }
                 link("ИИ-ассистенты (MCP)", "sparkles", Color(hex: 0x8E5CF7)) { McpSettingsView() }
                 link("Звонки", "phone.fill", Color(hex: 0x34C759)) { CallSettingsView() }
                 link("Кольцевая подсветка", "lightbulb.max.fill", Color(hex: 0xF5C04A)) { EdgeLightSettingsView() }

@@ -19,7 +19,7 @@ final class NFCReader: NSObject, NFCNDEFReaderSessionDelegate {
 
     func scan() {
         guard available else {
-            onError?("NFC недоступен на этом устройстве или в тестовой версии приложения")
+            onError?("На этом iPhone нет чтения NFC")
             return
         }
         session = NFCNDEFReaderSession(delegate: self, queue: nil, invalidateAfterFirstRead: true)
@@ -126,7 +126,7 @@ struct NFCCheckInView: View {
             reader.onTag = { t in Task { await checkin(t) } }
             reader.onError = { e in
                 OxAlert.show(icon: "wave.3.right.circle", tint: Color(hex: 0xF0A030), title: "Метка не прочитана",
-                             message: e + "\n\nВ тестовой установке чтение NFC закрыто Apple — оно включится в версии с аккаунтом разработчика ($99).")
+                             message: e + "\n\nПоднесите верх iPhone к метке и держите 1–2 секунды.")
             }
         }
         .task { await loadHistory() }

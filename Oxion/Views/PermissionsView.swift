@@ -92,7 +92,7 @@ enum PermKind: String, CaseIterable, Identifiable {
         case .camera: return "Подсчёт повторов (Vision), фото прогресса, видеозвонки"
         case .microphone: return "Голосовые сообщения, кружки и звонки"
         case .faceID: return "Закрыть фото прогресса тела"
-        case .localNetwork: return "Найти экраны и устройства в вашей Wi‑Fi сети для тренировки (Apple TV, тренажёры)"
+        case .localNetwork: return "Найти рядом других пользователей OXION («Люди рядом»)"
         case .backgroundRefresh: return "Обновлять виджеты и счётчик сообщений, пока OXION закрыт"
         case .cellular: return "Работа OXION без Wi‑Fi. Отключается в настройках iPhone"
         }
@@ -244,7 +244,7 @@ final class PermissionCenter {
         browsers = []
         networkDevices = []
         states[.localNetwork] = .info("Поиск…")
-        for type in ["_airplay._tcp", "_oxion._tcp"] {
+        for type in ["_oxion-near._tcp"] {   // тот же сервис, что у «Люди рядом»
             let b = NWBrowser(for: .bonjour(type: type, domain: nil), using: .tcp)
             b.stateUpdateHandler = { st in
                 Task { @MainActor in

@@ -54,6 +54,7 @@ struct ShopView: View {
     @State private var openProduct: Int?
     @State private var openStore: MStoreShort?
     @State private var showCart = false
+    @State private var showCheckout = false
     @State private var showOrders = false
     @State private var showAI = false
     @State private var cart = ShopCart.shared
@@ -162,8 +163,12 @@ struct ShopView: View {
         }
         .sheet(isPresented: $showCart) {
             CartView { _ in } onCheckout: {
-                OxAlert.paymentsOff()
+                showCart = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showCheckout = true }
             }
+        }
+        .sheet(isPresented: $showCheckout) {
+            ShopCheckoutSheet { showOrders = true }
         }
         .sheet(isPresented: $showAI) {
             ShopAIPickSheet { id in
@@ -542,16 +547,16 @@ struct VariantPickSheet: View {
                                     Haptic.tap(.medium)
                                     Task { await cart.set(variant: v.id, qty: 1) }
                                 } label: {
-                                    Image(systemName: "plus").font(.headline).foregroundStyle(.black)
+                                    Image(systemName: "plus").accessibilityLabel("Добавить").font(.headline).foregroundStyle(.black)
                                         .frame(width: 36, height: 36).background(Color.lime, in: Circle())
                                 }
                                 .buttonStyle(.plain)
                                 .disabled((v.available ?? 0) <= 0)
                             } else {
                                 HStack(spacing: 14) {
-                                    Button { Haptic.tap(.light); Task { await cart.set(variant: v.id, qty: q - 1) } } label: { Image(systemName: "minus") }
+                                    Button { Haptic.tap(.light); Task { await cart.set(variant: v.id, qty: q - 1) } } label: { Image(systemName: "minus").accessibilityLabel("Уменьшить") }
                                     Text("\(q)").font(.headline.monospacedDigit()).contentTransition(.numericText()).frame(minWidth: 20)
-                                    Button { Haptic.tap(.light); Task { await cart.set(variant: v.id, qty: q + 1) } } label: { Image(systemName: "plus") }
+                                    Button { Haptic.tap(.light); Task { await cart.set(variant: v.id, qty: q + 1) } } label: { Image(systemName: "plus").accessibilityLabel("Добавить") }
                                         .disabled(q >= (v.available ?? 99))
                                 }
                                 .buttonStyle(.plain)
@@ -755,7 +760,7 @@ struct ShopAIPickSheet: View {
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     Button { Task { await ask() } } label: {
-                        Image(systemName: "arrow.up").font(.headline).foregroundStyle(.black)
+                        Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).foregroundStyle(.black)
                             .frame(width: 40, height: 40)
                             .background(text.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 ? Color.gray.opacity(0.4) : Color.lime, in: Circle())
                     }
@@ -949,9 +954,9 @@ struct ProductView: View {
             if let v = variant {
                 HStack(spacing: 12) {
                     HStack(spacing: 0) {
-                        Button { qty = max(1, qty - 1) } label: { Image(systemName: "minus").frame(width: 40, height: 44) }
+                        Button { qty = max(1, qty - 1) } label: { Image(systemName: "minus").accessibilityLabel("Уменьшить").frame(width: 40, height: 44) }
                         Text("\(qty)").font(.headline).frame(minWidth: 24)
-                        Button { qty = min(99, qty + 1) } label: { Image(systemName: "plus").frame(width: 40, height: 44) }
+                        Button { qty = min(99, qty + 1) } label: { Image(systemName: "plus").accessibilityLabel("Добавить").frame(width: 40, height: 44) }
                     }
                     .glassEffect(.regular.interactive(), in: .capsule)
                     Button {

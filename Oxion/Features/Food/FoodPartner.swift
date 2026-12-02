@@ -83,7 +83,7 @@ struct FoodKitchenView: View {
                             }
                             Spacer()
                             if !o.finished && o.status != "picked" {
-                                Menu { Button("Отменить заказ", role: .destructive) { Task { await setStatus(o, "cancelled") } } } label: { Image(systemName: "ellipsis.circle") }
+                                Menu { Button("Отменить заказ", role: .destructive) { Task { await setStatus(o, "cancelled") } } } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Ещё") }
                             }
                         }
                         .buttonStyle(.plain)
@@ -663,7 +663,7 @@ private struct FoodAdminOrders: View {
                             Text("\(o.restaurant ?? "") · \(o.statusTitle ?? o.status)").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Button { fix = o; note = ""; newStatus = o.status } label: { Image(systemName: "wrench.and.screwdriver") }.buttonStyle(.plain)
+                    Button { fix = o; note = ""; newStatus = o.status } label: { Image(systemName: "wrench.and.screwdriver").accessibilityLabel("Настройки") }.buttonStyle(.plain)
                 }
             }
         } footer: { Text("Ручная правка статуса пишется в журнал с причиной и автором.") }

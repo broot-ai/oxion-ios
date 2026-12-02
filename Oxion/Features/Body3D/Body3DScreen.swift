@@ -127,7 +127,7 @@ struct Body3DScreen: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Button { close() } label: {
-                Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
+                Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
@@ -207,7 +207,7 @@ struct Body3DScreen: View {
                     Button { showGuide = true } label: { Label("Как подготовить модель", systemImage: "questionmark.circle") }
                 }
             } label: {
-                Image(systemName: "ellipsis").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
+                Image(systemName: "ellipsis").accessibilityLabel("Ещё").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
             } primaryAction: {
                 ctrl.flip(); Haptic.tap()
             }

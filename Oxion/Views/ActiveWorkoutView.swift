@@ -475,7 +475,7 @@ struct WorkoutAccessoryContent: View {
                 .buttonStyle(.plain)
                 if placement != .inline, s.phase == .exercising {
                     Button { engine.completeSet() } label: {
-                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
+                        Image(systemName: "checkmark").accessibilityLabel("Готово").font(.system(size: 14, weight: .bold))
                             .foregroundStyle(Color.onLime)
                             .frame(width: 32, height: 32)
                             .background(Color.lime, in: Circle())

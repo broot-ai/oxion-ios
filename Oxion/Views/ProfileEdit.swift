@@ -138,7 +138,7 @@ struct EditMyProfileView: View {
                     .disabled(saving || newName.count < 2)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { fill(force: true); focus = nil } label: { Image(systemName: "xmark") }
+                    Button { fill(force: true); focus = nil } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
             }
         }

@@ -81,7 +81,7 @@ enum API {
         return try await send(req)
     }
 
-    private static func send<T: Decodable>(_ req: URLRequest) async throws -> T {
+    private static func send<T: Decodable>(_ req: URLRequest, consentAsked: Bool = false) async throws -> T {
         let result: (Data, URLResponse)
         do {
             result = try await URLSession.shared.data(for: req)
@@ -94,6 +94,11 @@ enum API {
 
         if status >= 400 || status == 0 {
             let msg = (try? decoder.decode(ErrorBody.self, from: data))?.error ?? "Ошибка сервера (\(status))"
+            // ИИ-функция без согласия: спрашиваем разрешение и повторяем запрос один раз
+            if status == 428, msg == "AI_CONSENT_REQUIRED" {
+                if !consentAsked, await AIConsent.ask() { return try await send(req, consentAsked: true) }
+                throw APIError(message: "ИИ-функции выключены: нужно ваше согласие на передачу данных ИИ-провайдеру. Включить — Профиль → Настройки → ИИ и данные.", status: status)
+            }
             if status == 401 {
                 await MainActor.run {
                     NotificationCenter.default.post(name: .oxionUnauthorized, object: nil)

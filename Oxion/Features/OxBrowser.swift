@@ -211,7 +211,7 @@ final class OxBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     static func favicon(_ urlString: String) -> URL? {
         guard let h = URL(string: urlString)?.host() else { return nil }
-        return URL(string: "https://www.google.com/s2/favicons?sz=128&domain=\(h)")
+        return URL(string: "https://\(h)/apple-touch-icon.png")   // иконку берём у самого сайта, без сторонних сервисов
     }
 
     // ссылки target=_blank открываем в этой же вкладке
@@ -386,7 +386,7 @@ struct BrowserMiniBar: View {
             HStack(spacing: 0) {
                 // крестик — отдельная кнопка, нажатия по ней не уходят в «развернуть»
                 Button { b.close() } label: {
-                    Image(systemName: "xmark").font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary)
+                    Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary)
                         .frame(width: 58, height: 58).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -561,7 +561,7 @@ struct BrowserPanel: View {
                         .submitLabel(.go)
                         .onSubmit { b.go(address); stopEditing() }
                     if !address.isEmpty {
-                        Button { address = "" } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
+                        Button { address = "" } label: { Image(systemName: "xmark.circle.fill").accessibilityLabel("Очистить").font(.title3).foregroundStyle(.secondary) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -643,7 +643,7 @@ struct BrowserPanel: View {
                 Button { Task { await saveToFiles() } } label: { Label("Сохранить в Файлы", systemImage: "folder") }
             }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary)
+            Image(systemName: "ellipsis").accessibilityLabel("Ещё").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary)
                 .frame(width: 50, height: 50).contentShape(Circle())
         }
         .buttonStyle(.plain)

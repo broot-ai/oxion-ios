@@ -156,13 +156,13 @@ struct FeedView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { compose = ComposeRequest() } label: { Image(systemName: "square.and.pencil") }
+                    Button { compose = ComposeRequest() } label: { Image(systemName: "square.and.pencil").accessibilityLabel("Написать") }
                         .accessibilityLabel("Новая публикация")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { path.append(.friends) } label: { Image(systemName: "person.2.fill") }
+                    Button { path.append(.friends) } label: { Image(systemName: "person.2.fill").accessibilityLabel("Люди") }
                         .accessibilityLabel("Друзья")
-                    Button { path.append(.search) } label: { Image(systemName: "magnifyingglass") }
+                    Button { path.append(.search) } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Поиск") }
                 }
             }
             .navigationDestination(for: FeedRoute.self) { FeedDestination(route: $0) }
@@ -689,7 +689,7 @@ struct PostMenu: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "ellipsis").accessibilityLabel("Ещё")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.oxHint)
                 .frame(width: 34, height: 28)

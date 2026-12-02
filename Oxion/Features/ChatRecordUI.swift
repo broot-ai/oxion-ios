@@ -315,7 +315,7 @@ struct ChatMicButton: View {
         ZStack {
             if rec.phase == .preview {
                 Button { rec.send() } label: {
-                    Image(systemName: "paperplane.fill")
+                    Image(systemName: "paperplane.fill").accessibilityLabel("Отправить")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(Color.white)
                         .frame(width: 44, height: 44)
@@ -396,7 +396,7 @@ struct ChatMicButton: View {
             Circle().fill(RecStyle.accent).frame(width: big - 8, height: big - 8)
             if rec.phase == .locked {
                 Button { rec.send() } label: {
-                    Image(systemName: "arrow.up")
+                    Image(systemName: "arrow.up").accessibilityLabel("Отправить")
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(Color.white)
                         .frame(width: big, height: big)
@@ -434,7 +434,7 @@ struct ChatMicButton: View {
                 .allowsHitTesting(false)
             } else if rec.phase == .locked && rec.mode == .voice {
                 Button { rec.pauseToPreview() } label: {
-                    Image(systemName: "pause.fill")
+                    Image(systemName: "pause.fill").accessibilityLabel("Пауза")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 40, height: 40)
@@ -537,7 +537,7 @@ struct ChatRecordPanel: View {
     private var previewRow: some View {
         HStack(spacing: 8) {
             Button { rec.cancel() } label: {
-                Image(systemName: "trash")
+                Image(systemName: "trash").accessibilityLabel("Удалить")
                     .font(.system(size: 19))
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)

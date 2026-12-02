@@ -269,7 +269,7 @@ struct BodyTrackingScreen: View {
             VStack(spacing: 10) {
                 HStack {
                     Button { m.stop(); dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
+                        Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 44, height: 44).contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .circle)

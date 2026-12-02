@@ -120,7 +120,7 @@ struct DiaryView: View {
                     Button {
                         newPreset = NewWorkoutPreset(date: day.flatMap { RU.dayFormatter.date(from: $0) })
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").accessibilityLabel("Добавить")
                     }
                     .accessibilityLabel("Новая тренировка")
                 }

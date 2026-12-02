@@ -1,7 +1,9 @@
 import SwiftUI
+import StoreKit
 
 // Oxion Premium: подписка и подарки собеседникам — как «Подарить Premium» в Telegram.
-// Оплата пока в тестовом режиме: подарок активируется сразу.
+// Оплата — только через App Store: подписка (автопродление) и разовая покупка «подарок».
+// Цены показываются из StoreKit, сервер начисляет Premium после проверки транзакции.
 
 // MARK: - Модели
 
@@ -12,6 +14,9 @@ struct PremiumPlan: Decodable, Identifiable, Hashable {
     let price: Int
     let discount: Int?
     let color: String?
+    /// id подписки и подарка в App Store
+    let product: String?
+    let gift: String?
     var id: String { key }
 
     var tint: Color {
@@ -29,8 +34,24 @@ struct PremiumPlan: Decodable, Identifiable, Hashable {
         default: "gift-green"
         }
     }
-    var priceText: String { "\(price.formatted(.number.locale(L10n.locale))) ₽" }
+    /// Цена подписки из App Store (в валюте и формате витрины пользователя)
+    @MainActor var priceText: String { product.flatMap { PremiumShop.shared.products[$0]?.displayPrice } ?? "…" }
+    /// Цена подарка из App Store
+    @MainActor var giftPriceText: String { gift.flatMap { PremiumShop.shared.products[$0]?.displayPrice } ?? "…" }
     var titleFull: String { "Premium на \(months == 12 ? "1 год" : months == 1 ? "1 месяц" : "\(months) месяца")" }
+}
+
+/// Товары App Store для Premium: подписки и подарки
+@MainActor
+@Observable
+final class PremiumShop {
+    static let shared = PremiumShop()
+    var products: [String: Product] = [:]
+
+    func load(_ plans: [PremiumPlan]) async {
+        let ids = plans.flatMap { [$0.product, $0.gift].compactMap { $0 } }
+        for p in await ProStore.shared.products(ids) { products[p.id] = p }
+    }
 }
 
 struct PremiumPerk: Decodable, Hashable { let icon: String; let title: String; let text: String }
@@ -244,7 +265,10 @@ struct GiftPremiumPanel: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .task {
-            do { info = try await API.call("/premium", query: ["to": String(userId)]) }
+            do {
+                info = try await API.call("/premium", query: ["to": String(userId)])
+                if let plans = info?.plans { await PremiumShop.shared.load(plans) }
+            }
             catch { self.error = error.localizedDescription }
         }
         .sheet(item: $pick) { p in
@@ -269,7 +293,7 @@ private struct PlanCard: View {
                     .padding(.bottom, 6)
                 Text(plan.title).font(.subheadline.weight(.heavy)).foregroundStyle(.primary)
                 Text("Premium").font(.caption.weight(.medium)).foregroundStyle(.primary.opacity(0.8))
-                Text(plan.priceText)
+                Text(plan.giftPriceText)
                     .font(.caption.bold().monospacedDigit())
                     .foregroundStyle(Color.lime)
                     .padding(.horizontal, 12).padding(.vertical, 6)
@@ -314,7 +338,7 @@ struct GiftConfirmSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 36, height: 36) }
+                Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 36, height: 36) }
                     .buttonStyle(.glass).buttonBorderShape(.circle)
                 Spacer()
             }
@@ -322,7 +346,7 @@ struct GiftConfirmSheet: View {
 
             Group {
                 VStack(spacing: 12) {
-                    Text("Вы отправляете подарок за \(plan.priceText)")
+                    Text("Вы отправляете подарок за \(plan.giftPriceText)")
                         .font(.caption.bold()).foregroundStyle(.secondary)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(.white.opacity(0.08), in: Capsule())
@@ -362,7 +386,7 @@ struct GiftConfirmSheet: View {
                         .glassEffect(.regular.interactive(), in: Capsule())
                         .onChange(of: note) { if note.count > 200 { note = String(note.prefix(200)) } }
 
-                    Label("Тестовый режим: подарок активируется сразу, деньги не списываются", systemImage: "testtube.2")
+                    Label("Разовая покупка в App Store. Получатель сразу получит Premium на выбранный срок. Вернуть деньги за подарок может только покупатель — через Apple.", systemImage: "apple.logo")
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -375,7 +399,7 @@ struct GiftConfirmSheet: View {
             } label: {
                 HStack {
                     if sending { ProgressView().tint(Color.onLime) }
-                    Text("Отправить подарок за \(plan.priceText)").font(.headline)
+                    Text("Отправить подарок за \(plan.giftPriceText)").font(.headline)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 6)
             }
@@ -393,21 +417,29 @@ struct GiftConfirmSheet: View {
         .presentationDragIndicator(.visible)
     }
 
+    private struct Intent: Decodable { let token: String; let product: String }
+
     private func send() async {
         sending = true
         defer { sending = false }
         do {
-            let r: GiftResult = try await API.call("/premium/gift", method: "POST",
-                                                   body: ["user_id": userId, "plan": plan.key, "text": note.trimmingCharacters(in: .whitespacesAndNewlines)])
+            // 1) сервер запоминает получателя и выдаёт токен  2) покупка в App Store с этим токеном  3) сервер проверяет транзакцию и дарит
+            let it: Intent = try await API.call("/premium/gift/intent", method: "POST",
+                                                body: ["user_id": userId, "plan": plan.key, "text": note.trimmingCharacters(in: .whitespacesAndNewlines)])
+            guard let product = await ProStore.shared.products([it.product]).first, let token = UUID(uuidString: it.token) else {
+                ProStore.shared.unavailable(); return
+            }
+            guard let reply = await ProStore.shared.purchase(product, token: token), let g = reply.gift else { return }
             withAnimation(.spring(duration: 0.5, bounce: 0.5)) { sent = true }
             OxHaptics.play(.workoutDone)
             try? await Task.sleep(for: .milliseconds(650))
             OxAlert.show(icon: "gift.fill", tint: Color.lime, title: "Подарок отправлен", message: "\(name) получил(а) \(plan.titleFull)")
-            onSent(r)
+            onSent(GiftResult(ok: true, chatId: g.chatId, messageId: g.messageId, until: g.until))
         } catch {
             OxAlert.error(error.localizedDescription)
         }
     }
+
 }
 
 // MARK: - Подарок в переписке
@@ -419,7 +451,7 @@ struct GiftBubble: View {
 
     private var plan: PremiumPlan {
         PremiumPlan(key: card?["plan"]?.string ?? "m1", months: Int(card?["months"]?.string ?? "1") ?? 1,
-                    title: card?["title"]?.string ?? "", price: Int(card?["price"]?.string ?? "0") ?? 0, discount: nil, color: card?["color"]?.string)
+                    title: card?["title"]?.string ?? "", price: Int(card?["price"]?.string ?? "0") ?? 0, discount: nil, color: card?["color"]?.string, product: nil, gift: nil)
     }
 
     var body: some View {
@@ -470,7 +502,7 @@ struct PremiumView: View {
             main
                 .padding(.top, 8)
                 .overlay(alignment: .topLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 36, height: 36) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 36, height: 36) }
                         .buttonStyle(.glass).buttonBorderShape(.circle)
                         .padding(16)
                 }
@@ -565,6 +597,8 @@ struct PremiumView: View {
                         }
                         Text("Подарить Premium другу можно в чате: скрепка → «Подарок»")
                             .font(.caption).foregroundStyle(.secondary)
+                        SubscriptionTerms(product: plan?.product.flatMap { PremiumShop.shared.products[$0] }, fallbackTitle: "Premium")
+                            .padding(.top, 6)
                     }
                 } else if let error {
                     Text(error).font(.footnote).foregroundStyle(.secondary)
@@ -581,6 +615,7 @@ struct PremiumView: View {
     private func load() async {
         do {
             info = try await API.call("/premium")
+            if let plans = info?.plans { await PremiumShop.shared.load(plans) }
             if plan == nil { plan = info?.plans.dropFirst().first ?? info?.plans.first }
         } catch { self.error = error.localizedDescription }
     }
@@ -588,14 +623,14 @@ struct PremiumView: View {
     private func buy(_ p: PremiumPlan) async {
         buying = true
         defer { buying = false }
-        do {
-            let _: GiftResult = try await API.call("/premium/buy", method: "POST", body: ["plan": p.key])
-            PremiumStatus.shared.active = true
-            OxHaptics.play(.workoutDone)
-            OxAlert.show(icon: "star.circle.fill", tint: Color(hex: 0xFFB000), title: "Premium подключён", message: "Тестовый режим — без списания денег")
-            await load()
-        } catch { OxAlert.error(error.localizedDescription) }
+        guard let id = p.product, let product = await ProStore.shared.products([id]).first else { ProStore.shared.unavailable(); return }
+        guard let reply = await ProStore.shared.purchase(product), reply.premium == true else { return }
+        PremiumStatus.shared.active = true
+        OxHaptics.play(.workoutDone)
+        OxAlert.show(icon: "star.circle.fill", tint: Color(hex: 0xFFB000), title: "Premium подключён", message: "Спасибо! Подписка оформлена через App Store.")
+        await load()
     }
+
 }
 
 
@@ -609,14 +644,12 @@ struct GiftServiceRow: View {
     private var card: JSONValue? { m.card }
     private var plan: PremiumPlan {
         PremiumPlan(key: card?["plan"]?.string ?? "m1", months: Int(card?["months"]?.string ?? "1") ?? 1,
-                    title: card?["title"]?.string ?? "", price: Int(card?["price"]?.string ?? "0") ?? 0, discount: nil, color: card?["color"]?.string)
+                    title: card?["title"]?.string ?? "", price: Int(card?["price"]?.string ?? "0") ?? 0, discount: nil, color: card?["color"]?.string, product: nil, gift: nil)
     }
-    private var price: String { "\(plan.price.formatted(.number.locale(L10n.locale))) ₽" }
-
     var body: some View {
         VStack(spacing: 8) {
-            Text(m.mine ? "Вы отправили подарок стоимостью \(price)"
-                        : "\(card?["from"]?.string ?? peerName ?? "Собеседник") отправил(а) вам подарок стоимостью \(price)")
+            Text(m.mine ? "Вы подарили \(plan.titleFull)"
+                        : "\(card?["from"]?.string ?? peerName ?? "Собеседник") дарит вам \(plan.titleFull)")
                 .font(.caption.bold())
                 .foregroundStyle(.primary.opacity(0.8))
                 .multilineTextAlignment(.center)
@@ -697,7 +730,6 @@ struct GiftDetailsSheet: View {
             .padding(.horizontal, 16)
             .padding(.top, 6)
 
-            Text("Тестовый режим: подарок активирован без оплаты").font(.caption).foregroundStyle(.secondary)
 
             Button { dismiss() } label: {
                 Text("ОК").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -709,7 +741,7 @@ struct GiftDetailsSheet: View {
             .padding(.bottom, 10)
         }
         .overlay(alignment: .topLeading) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 36, height: 36) }
+            Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 36, height: 36) }
                 .buttonStyle(.glass).buttonBorderShape(.circle)
                 .padding(16)
         }

@@ -189,7 +189,8 @@ extension BLEHub: CBCentralManagerDelegate, CBPeripheralDelegate {
                 publish()
             }
         } else if c.uuid == CBUUID(string: "2A19") {
-            let lvl = Int(d[0])
+            guard let b0 = d.first else { return }
+            let lvl = Int(b0)
             MainActor.assumeIsolated { battery[id] = lvl; publish() }
         }
     }
@@ -503,7 +504,7 @@ struct DevicePanelView: View {
                         Haptic.tap()
                         withAnimation(.spring(duration: 0.4)) { layout.tiles.removeAll { $0 == t } }
                     } label: {
-                        Image(systemName: "minus").font(.system(size: 13, weight: .heavy)).foregroundStyle(.primary)
+                        Image(systemName: "minus").accessibilityLabel("Уменьшить").font(.system(size: 13, weight: .heavy)).foregroundStyle(.primary)
                             .frame(width: 28, height: 28)
                             .background(.regularMaterial, in: Circle())
                     }
@@ -748,14 +749,14 @@ private struct NowPlayingModule: View {
                 Text(title).font(.subheadline.bold()).lineLimit(1)
                 Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 26) {
-                    Button { player.skipToPreviousItem(); Haptic.tap() } label: { Image(systemName: "backward.fill") }
+                    Button { player.skipToPreviousItem(); Haptic.tap() } label: { Image(systemName: "backward.fill").accessibilityLabel("Назад") }
                     Button {
                         if playing { player.pause() } else { player.play() }
                         Haptic.tap()
                     } label: {
                         Image(systemName: playing ? "pause.fill" : "play.fill").font(.title2).contentTransition(.symbolEffect(.replace))
                     }
-                    Button { player.skipToNextItem(); Haptic.tap() } label: { Image(systemName: "forward.fill") }
+                    Button { player.skipToNextItem(); Haptic.tap() } label: { Image(systemName: "forward.fill").accessibilityLabel("Вперёд") }
                 }
                 .font(.title3)
                 .buttonStyle(.plain)

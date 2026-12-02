@@ -241,7 +241,7 @@ struct VisionCoachView: View {
             }
             VStack(spacing: 12) {
                 HStack {
-                    Button { pc.stop(); dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40) }
+                    Button { pc.stop(); dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.headline).frame(width: 40, height: 40) }
                         .glassEffect(.regular.interactive(), in: .circle)
                     Spacer()
                     Menu {
@@ -258,7 +258,7 @@ struct VisionCoachView: View {
                         pc.stop()
                         pc.calibrated = false
                         pc.start(front: front)
-                    } label: { Image(systemName: "arrow.triangle.2.circlepath.camera").font(.headline).frame(width: 40, height: 40) }
+                    } label: { Image(systemName: "arrow.triangle.2.circlepath.camera").accessibilityLabel("Сменить камеру").font(.headline).frame(width: 40, height: 40) }
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
                 Spacer()
