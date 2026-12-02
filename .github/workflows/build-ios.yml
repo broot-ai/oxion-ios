@@ -64,12 +64,27 @@ jobs:
           if [ -d "$APP/PlugIns/OxionWidget.appex" ]; then
             codesign --force --sign - --entitlements OxionWidget/OxionWidget.entitlements "$APP/PlugIns/OxionWidget.appex"
           fi
+          # расширение «Поделиться»: проверяем, что оно в сборке и правильно описано, и подписываем с App Group
+          SHX="$APP/PlugIns/OXIONShareExtension.appex"
+          test -d "$SHX" || { echo "error: OXIONShareExtension.appex не найден в сборке" | tee -a build.log; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$SHX/Info.plist" | grep -qx "com.apple.share-services" || { echo "error: неверный NSExtensionPointIdentifier" | tee -a build.log; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule" "$SHX/Info.plist"
+          test -f "$SHX/PrivacyInfo.xcprivacy" && echo "манифест приватности расширения: есть" || echo "ВНИМАНИЕ: нет PrivacyInfo.xcprivacy в расширении"
+          test -f "$APP/PrivacyInfo.xcprivacy" && echo "манифест приватности приложения: есть" || echo "ВНИМАНИЕ: нет PrivacyInfo.xcprivacy в приложении"
+          codesign --force --sign - --entitlements OXIONShareExtension/OXIONShareExtension.entitlements "$SHX"
           codesign --force --sign - --entitlements Oxion/Oxion.entitlements "$APP"
           codesign -d --entitlements - "$APP" || true
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Oxion.ipa" Payload
           ls -la "$GITHUB_WORKSPACE/Oxion.ipa"
+
+      - name: Тесты обмена «Поделиться» ↔ OXION
+        run: |
+          set -o pipefail
+          swiftc Shared/ShareInbox.swift Shared/OxLibrary.swift scripts/share_tests/main.swift -o "$RUNNER_TEMP/share_tests" > build.log 2>&1 || { cat build.log; exit 1; }
+          "$RUNNER_TEMP/share_tests" 2>&1 | tee share_tests.log | tee -a build.log
+          grep "^FAIL" share_tests.log | sed 's/^/error: тест /' >> build.log || true
 
       - uses: actions/upload-artifact@v4
         if: success()

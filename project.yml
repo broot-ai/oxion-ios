@@ -47,6 +47,8 @@ targets:
     dependencies:
       - target: OxionWidget
         embed: true
+      - target: OXIONShareExtension
+        embed: true
       - package: WebRTC
     info:
       path: Oxion/Info.plist
@@ -143,6 +145,50 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  # Расширение «Поделиться»: OXION в системном меню «Поделиться» других приложений.
+  # Открывает своё компактное окно поверх приложения-источника; обмен с OXION — файлы в App Group (Shared/ShareInbox.swift).
+  OXIONShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OXIONShareExtension
+        excludes:
+          - "Info.plist"
+          - "OXIONShareExtension.entitlements"
+      - path: Shared/ShareInbox.swift
+      - path: Shared/OxLibrary.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.oxion.app.share
+        PRODUCT_NAME: OXIONShareExtension
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: SHARE_EXT
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: OXIONShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: OXIONShareExtension/OXIONShareExtension.entitlements
+        SKIP_INSTALL: YES
+    info:
+      path: OXIONShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: OXION
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            # что принимаем: ссылка, текст, до 20 фото/видео/файлов за раз
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 20
+            PHSupportedMediaTypes:
+              - Image
+              - Video
 
   # Приложение для Apple Watch. В тестовую сборку для Sideloadly не встраивается
   # (бесплатный Apple ID не подпишет часы) — встраивается в сборку для App Store (scripts/release_spec.rb).

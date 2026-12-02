@@ -131,6 +131,9 @@ struct OxionApp: App {
                         AppResume.shared.didBecomeActive(model: model)
                     }
                     if scenePhase == .active, let r = PendingRoute.take() { model.handle(route: r) }
+                    if scenePhase == .active, model.me != nil {
+                        Task { try? await Task.sleep(for: .milliseconds(700)); ShareReceiver.shared.check(loggedIn: true) }
+                    }
                     if scenePhase == .background {
                         AppResume.shared.didEnterBackground()
                         Task { await SmartNotify.reschedule() }
@@ -395,6 +398,7 @@ enum Muscles {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var rulesNeeded = false
+    @State private var shareReceiver = ShareReceiver.shared
     private struct TermsState: Decodable { let accepted: Bool }
 
     var body: some View {
@@ -419,6 +423,16 @@ struct RootView: View {
                             rulesNeeded = !t.accepted
                         }
                         .fullScreenCover(isPresented: $rulesNeeded) { CommunityRulesGate { rulesNeeded = false } }
+                        // присланное через «Поделиться» (расширение OXIONShareExtension)
+                        .task(id: model.me?.id) {
+                            try? await Task.sleep(for: .milliseconds(900))
+                            shareReceiver.check(loggedIn: model.me != nil)
+                        }
+                        .sheet(item: $shareReceiver.sending) { b in
+                            ChatSendSheet(items: b.items.map { ChatSendItem($0, batch: b) }, initialComment: b.comment ?? "") { sent in
+                                shareReceiver.finishSending(sent: sent)
+                            }
+                        }
                 }
             }
         }
