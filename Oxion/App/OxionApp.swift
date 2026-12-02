@@ -288,7 +288,7 @@ final class AppModel {
         case "post" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
         case "qr" where parts.count > 1:
-            QRLinks.open(parts[1], model: self)
+            QRRoutes.open(parts[1], model: self)
         case "product" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { productBox = IdBox(id: id) }
         case "user" where parts.count > 1:
@@ -434,7 +434,7 @@ struct RootView: View {
                             try? await Task.sleep(for: .milliseconds(900))
                             shareReceiver.check(loggedIn: model.me != nil)
                             // продолжить то, что смотрели в App Clip до установки OXION
-                            if model.me != nil, let r = QRLinks.takeClipHandoff() { model.handle(route: r) }
+                            if model.me != nil, let r = QRRoutes.takeClipHandoff() { model.handle(route: r) }
                         }
                         .sheet(item: $shareReceiver.sending) { b in
                             ChatSendSheet(items: b.items.map { ChatSendItem($0, batch: b) }, initialComment: b.comment ?? "") { sent in

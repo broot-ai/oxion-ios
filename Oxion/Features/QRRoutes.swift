@@ -3,7 +3,7 @@ import SwiftUI
 /// Единые QR-коды OXION в полном приложении: …/q/<код> и oxion://q/<код>.
 /// Назначение спрашиваем у сервера — его можно поменять без перепечатки QR.
 @MainActor
-enum QRLinks {
+enum QRRoutes {
     static func isCode(_ s: String) -> Bool {
         (6...16).contains(s.count) && s.allSatisfy { "0123456789abcdefghjkmnpqrstvwxyz".contains($0) }
     }
