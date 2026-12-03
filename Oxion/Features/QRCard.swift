@@ -513,7 +513,7 @@ struct MyCardSheet: View {
         let poster = ZStack {
             LinearGradient(colors: [theme.top, theme.bottom], startPoint: .top, endPoint: .bottom)
             EmojiPatternBackground(emoji: emoji, animated: false)
-            card
+            card(.zero)
         }
         .frame(width: 400, height: 720)
         .environment(\.colorScheme, .dark)
