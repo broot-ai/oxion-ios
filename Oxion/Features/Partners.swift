@@ -116,6 +116,8 @@ struct PartnersHubView: View {
     @State private var loaded = false
     @State private var scanning = false
     @State private var myCard = false
+    @State private var myPass = false
+    @State private var passGate: PassGateItem?
     @State private var openCode: ClubOpen?
     @State private var requestKind: PartnerKind?
     @State private var enterRef = false
@@ -141,6 +143,9 @@ struct PartnersHubView: View {
                     .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
+                Button { myPass = true } label: {
+                    Label("Мой пропуск в клуб", systemImage: "wallet.pass.fill")
+                }
                 Button { myCard = true } label: {
                     Label("Моя QR-визитка", systemImage: "person.crop.square.filled.and.at.rectangle")
                 }
@@ -237,7 +242,9 @@ struct PartnersHubView: View {
                 handle(code)
             }
         }
-        .sheet(isPresented: $myCard) { MyCardSheet() }
+        .sheet(isPresented: $myCard) { MyCardSheet(start: .card) }
+        .fullScreenCover(isPresented: $myPass) { MyCardSheet(start: .pass) }
+        .fullScreenCover(item: $passGate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
         .sheet(item: $openCode) { o in NavigationStack { ClubView(code: o.id, source: o.source) } }
         .sheet(item: $requestKind) { k in NavigationStack { PartnerRequestForm(kind: k) } }
         .alert("Код друга", isPresented: $enterRef) {
@@ -274,6 +281,10 @@ struct PartnersHubView: View {
     }
 
     private func handle(_ code: String) {
+        if PassCode.isPass(code) {
+            Task { try? await Task.sleep(for: .milliseconds(400)); passGate = PassGateItem(code: code) }
+            return
+        }
         switch QRLinks.parse(code) {
         case .url(let u):
             if let r = ProfileLink.route(for: u) {
@@ -331,6 +342,7 @@ struct ClubView: View {
     @State private var error: String?
     @State private var busy = false
     @State private var poster = false
+    @State private var gate: PassGateItem?
     @State private var editing = false
     @State private var addMember = false
     @State private var memberName = ""
@@ -348,6 +360,7 @@ struct ClubView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(isPresented: $poster) { if let club { ClubPosterView(club: club) } }
+        .fullScreenCover(item: $gate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
         .sheet(isPresented: $editing) { if let club { NavigationStack { ClubEditView(club: club) { Task { await load() } } } } }
         .alert("Добавить в клуб", isPresented: $addMember) {
             TextField("@имя пользователя", text: $memberName).textInputAutocapitalization(.never)
@@ -451,6 +464,9 @@ struct ClubView: View {
             }
             ShareLink(item: c.url) { Label("Ссылка на клуб", systemImage: "link") }
             Button { editing = true } label: { Label("Изменить информацию", systemImage: "pencil") }
+            Button { gate = PassGateItem(code: nil, clubId: c.id) } label: {
+                Label("Проверка пропусков на входе", systemImage: "person.badge.shield.checkmark.fill")
+            }
             Button { memberName = ""; addMember = true } label: { Label("Добавить тренера или админа", systemImage: "person.badge.plus") }
         } header: { Text("Управление") }
 

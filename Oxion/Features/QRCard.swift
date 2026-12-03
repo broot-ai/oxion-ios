@@ -212,6 +212,21 @@ struct QRTheme: Identifiable, Equatable {
 
 // MARK: - Экран визитки с QR (как в Telegram)
 
+/// Вкладки экрана: визитка, пропуск, приглашение клиента (у тренера)
+enum CardTab: String {
+    case card, pass, invite
+
+    /// С чего начать: настройка «Что показывать при встряхивании»
+    static func initial() -> CardTab {
+        let d = UserDefaults.standard
+        switch d.string(forKey: "shake_show") ?? "card" {
+        case "pass": return .pass
+        case "last": return CardTab(rawValue: d.string(forKey: "card_last_tab") ?? "card") ?? .card
+        default: return .card
+        }
+    }
+}
+
 struct MyCardSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -219,8 +234,13 @@ struct MyCardSheet: View {
 
     @AppStorage("oxion_qr_theme") private var themeId = 0
     @AppStorage("oxion_qr_emoji") private var emoji = "💪"
-    @State private var tab = 0
+    @State private var tab: CardTab
     @State private var panel: Panel?
+    @State private var gate: PassGateItem?
+
+    init(start: CardTab? = nil) {
+        _tab = State(initialValue: start ?? CardTab.initial())
+    }
     @State private var cardIn = false
     @State private var toast: String?
     @State private var scanning = false
@@ -249,7 +269,7 @@ struct MyCardSheet: View {
 
     private var current: String {
         let id = model.me?.id ?? 0
-        if tab == 1 { return link("coach\(id)", start: true) }
+        if tab == .invite { return link("coach\(id)", start: true) }
         return isTrainer ? link("t\(id)") : link("u\(id)")
     }
 
@@ -266,19 +286,26 @@ struct MyCardSheet: View {
 
                 VStack(spacing: 14) {
                     Spacer(minLength: 0)
-                    card
+                    Group {
+                        if tab == .pass {
+                            PassCardView().transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity))
+                        } else {
+                            TiltCard { t in card(t) }.transition(.opacity)
+                        }
+                    }
                         .scaleEffect(cardIn ? 1 : 0.82)
                         .opacity(cardIn ? 1 : 0)
                         .rotation3DEffect(.degrees(cardIn ? 0 : 12), axis: (x: 1, y: 0, z: 0))
-                    if isTrainer {
-                        Picker("", selection: $tab.animation(.snappy)) {
-                            Text("Визитка").tag(0)
-                            Text("Пригласить клиента").tag(1)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 300)
+                    Picker("", selection: $tab.animation(.snappy)) {
+                        Text("Визитка").tag(CardTab.card)
+                        Text("Пропуск").tag(CardTab.pass)
+                        if isTrainer { Text("Пригласить").tag(CardTab.invite) }
                     }
-                    Text(tab == 1 ? "Клиент наведёт камеру — и сразу подключится к вам" : "Наведите камеру — откроется профиль в OXION")
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: isTrainer ? 330 : 260)
+                    Text(tab == .invite ? "Клиент наведёт камеру — и сразу подключится к вам"
+                         : tab == .pass ? "Покажите QR на входе в клуб — он меняется каждые 30 с"
+                         : "Наведите камеру — откроется профиль в OXION")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -295,6 +322,8 @@ struct MyCardSheet: View {
                     if let panel {
                         panelView(panel)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else if tab == .pass {
+                        EmptyView()
                     } else {
                         bottomBar
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -330,15 +359,26 @@ struct MyCardSheet: View {
         .environment(\.colorScheme, .dark)
         .onAppear {
             withAnimation(.spring(duration: 0.7, bounce: 0.35).delay(0.08)) { cardIn = true }
+            if tab == .pass { PassBrightness.boost() }
+        }
+        .onDisappear { PassBrightness.restore() }
+        .onChange(of: tab) {
+            UserDefaults.standard.set(tab.rawValue, forKey: "card_last_tab")
+            if tab == .pass { panel = nil; PassBrightness.boost() } else { PassBrightness.restore() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in PassBrightness.restore() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if tab == .pass { PassBrightness.boost() }
         }
         .fullScreenCover(isPresented: $scanning) {
             QRScanScreen { code in handleScan(code) }
         }
+        .fullScreenCover(item: $gate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
     }
 
     // MARK: карточка
 
-    private var card: some View {
+    private func card(_ t: CGSize) -> some View {
         VStack(spacing: 14) {
             RoundQR(text: current, color: theme.ink)
                 .frame(width: 210, height: 210)
@@ -350,8 +390,14 @@ struct MyCardSheet: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.top, 26).padding(.bottom, 20).padding(.horizontal, 26)
-        .background(.white, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 30, y: 14)
+        .background {
+            ZStack {
+                Color.white
+                HoloShine(tilt: t, dark: false)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        }
+        .shadow(color: .black.opacity(0.18), radius: 30, x: -t.width * 12, y: 14 - t.height * 8)
         .animation(.easeInOut(duration: 0.45), value: themeId)
         .animation(.snappy, value: tab)
     }
@@ -482,6 +528,10 @@ struct MyCardSheet: View {
 
     private func handleScan(_ code: String) {
         scanning = false
+        if PassCode.isPass(code) {
+            Task { try? await Task.sleep(for: .milliseconds(400)); gate = PassGateItem(code: code) }
+            return
+        }
         switch QRLinks.parse(code) {
         case .trainer(let id):
             dismiss()

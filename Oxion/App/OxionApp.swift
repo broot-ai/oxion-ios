@@ -467,6 +467,7 @@ struct MainTabView: View {
     @State private var scanning = false
     @State private var welcome = false
     @State private var scanUser: AppModel.IdBox?
+    @State private var passGate: PassGateItem?
     @State private var storiesStore = StoriesStore.shared
     @Environment(\.openURL) private var openURL
 
@@ -514,6 +515,10 @@ struct MainTabView: View {
 
     private func scanned(_ code: String) {
         scanning = false
+        if PassCode.isPass(code) {
+            Task { try? await Task.sleep(for: .milliseconds(400)); passGate = PassGateItem(code: code) }
+            return
+        }
         switch QRLinks.parse(code) {
         case .trainer(let id): model.handle(route: "trainer/\(id)")
         case .user(let id): scanUser = AppModel.IdBox(id: id)
@@ -588,6 +593,7 @@ struct MainTabView: View {
         }
         .fullScreenCover(isPresented: $scanning) { QRScanScreen { scanned($0) } }
         .sheet(item: $scanUser) { b in NavigationStack { UserProfileView(userId: b.id) } }
+        .fullScreenCover(item: $passGate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
         .transaction { t in
             if !PowerSaver.allowsNow(.interface) { t.disablesAnimations = true; t.animation = nil }
         }

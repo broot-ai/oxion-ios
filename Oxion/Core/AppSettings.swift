@@ -11,6 +11,9 @@ enum AppSettings {
             "autoload_photos": true,
             "start_feed": "foryou",
             "shake_card": true,
+            "shake_show": "card",
+            "card_tilt": true,
+            "pass_bright": true,
             "haptic_level": "normal",
             "sounds": true,
             "server_url": defaultServer

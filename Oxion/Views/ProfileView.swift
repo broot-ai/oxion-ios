@@ -266,6 +266,7 @@ struct ProfileView: View {
         list.append(OxSearchItem("Oxion Premium", S, "star.circle.fill", Color(hex: 0xFFB000), ["премиум", "подписка", "подарок", "подарить", "premium"], push: { PremiumView() }))
         list.append(OxSearchItem("Конфиденциальность и безопасность", S, "hand.raised.fill", Color(hex: 0x3B8CF5), ["откровенные", "деликатный", "камера", "геопозиция", "приватность", "безопасность"], push: { SafetyView() }))
         list.append(OxSearchItem("Сообщения", S, "bubble.left.and.bubble.right.fill", Color(hex: 0x34C759), ["запросы", "кто может писать", "сообщения", "незнакомцы", "спам", "директ"], push: { MessageSettingsView() }))
+        list.append(OxSearchItem("Визитка и пропуск", S, "wallet.pass.fill", Color(hex: 0x30C46A), ["пропуск", "визитка", "встряхнуть", "тряска", "вход в зал", "qr"], push: { CardPassSettingsView() }))
         list.append(OxSearchItem("Уведомления", S, "bell.badge.fill", Color(hex: 0xFF5A4E), ["push", "пуши", "оповещения", "уведомления"], push: { NotificationSettingsView() }))
             list.append(OxSearchItem("Умные уведомления", S, "bell.and.waves.left.and.right", Color(hex: 0xFF5A4E), ["напоминания", "умные", "уведомления"], push: { SmartNotifySettingsView() }))
             list.append(OxSearchItem("Цвет профиля", S, "paintpalette.fill", Color(hex: 0xB2EE37), ["цвет", "профиль", "фон профиля", "оформление профиля"], push: { ProfileColorSettingsView() }))
@@ -448,6 +449,7 @@ struct AppSettingsHubView: View {
                 link("Язык · Language", "globe", Color(hex: 0x3FD6C9)) { LanguageSettingsView() }
                 link("Оформление", "paintbrush.fill", Color(hex: 0x8E7CFF)) { AppearanceSettingsView() }
                 link("Цвет профиля", "paintpalette.fill", Color(hex: 0xB2EE37)) { ProfileColorSettingsView() }
+                link("Визитка и пропуск", "wallet.pass.fill", Color(hex: 0x30C46A)) { CardPassSettingsView() }
                 link("Блокировка и Face ID", "lock.fill", Color(hex: 0x34C759)) { AppLockSettingsView() }
                 link("Хранилище OXION", "tray.full.fill", Color(hex: 0x30B0C7)) { LibraryView() }
                 link("ИИ и данные", "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF)) { AIConsentSettingsView() }
