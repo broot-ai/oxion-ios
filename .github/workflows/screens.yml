@@ -5,6 +5,8 @@ on:
       shots:
         description: "Экраны через пробел (аргумент -oxDemo)"
         default: "pass card settings gate gate_bad"
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: macos-latest

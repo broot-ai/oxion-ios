@@ -1,7 +1,9 @@
 import SwiftUI
 import AppIntents
 import CoreSpotlight
+#if canImport(VisualIntelligence) && !targetEnvironment(simulator)
 import VisualIntelligence
+#endif
 
 // MARK: - Каталог упражнений и тренеров на телефоне
 // Нужен поиску iPhone (Spotlight) и визуальному поиску: они работают без открытого приложения.
@@ -138,6 +140,7 @@ struct ExerciseEntityQuery: EntityQuery {
     }
 }
 
+#if canImport(VisualIntelligence) && !targetEnvironment(simulator)
 /// Visual Intelligence присылает английские подписи предметов — переводим их в слова для поиска упражнений
 struct ExerciseVisualQuery: IntentValueQuery {
     static let map: [(en: [String], ru: [String])] = [
@@ -167,6 +170,7 @@ struct ExerciseVisualQuery: IntentValueQuery {
         return Catalog.search(words, limit: 15).map(ExerciseEntity.init)
     }
 }
+#endif
 
 struct OpenExerciseIntent: OpenIntent {
     static var title: LocalizedStringResource = "Открыть упражнение"
