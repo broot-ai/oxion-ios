@@ -365,6 +365,14 @@ struct PassCardView: View {
         }
     }
 
+    /// «марта 2026» — месяц в родительном падеже
+    private static func sinceText(_ ms: Double) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ru_RU")
+        f.dateFormat = "MMMM yyyy"
+        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
     private var footer: some View {
         VStack(spacing: 8) {
             if let clubs = store.info?.clubs, !clubs.isEmpty {
@@ -387,7 +395,7 @@ struct PassCardView: View {
                 Text("ID \(String(format: "%06d", uid ?? 0))")
                 Spacer()
                 if let s = store.info?.since {
-                    Text("в OXION с " + Date(timeIntervalSince1970: s / 1000).formatted(.dateTime.month(.wide).year()))
+                    Text("в OXION с " + Self.sinceText(s))
                 }
             }
             .font(.system(size: 10, weight: .semibold, design: .monospaced))
