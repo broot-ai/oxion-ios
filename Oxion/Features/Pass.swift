@@ -75,11 +75,12 @@ final class PassStore {
 
     func hasKey(for uid: Int?) -> Bool {
         guard let uid, info?.userId == uid else { return false }
-        return Keychain.get(Self.keyName(uid)) != nil
+        return demoKey != nil || Keychain.get(Self.keyName(uid)) != nil
     }
 
     /// демо-режим для скриншотов: без сети (иначе ответ «не вошли» разлогинит симулятор)
     private var demo = false
+    private var demoKey: String?
 
     func refresh() async {
         guard !loading, !demo else { return }
@@ -103,7 +104,7 @@ final class PassStore {
     func serverNow(_ date: Date = Date()) -> Double { date.timeIntervalSince1970 + offset / 1000 }
 
     func code(for uid: Int?, at date: Date = Date()) -> String? {
-        guard let uid, info?.userId == uid, let key = Keychain.get(Self.keyName(uid)) else { return nil }
+        guard let uid, info?.userId == uid, let key = demoKey ?? Keychain.get(Self.keyName(uid)) else { return nil }
         let w = Int(floor(serverNow(date) / PassCode.step))
         return PassCode.make(uid: uid, key: key, window: w)
     }
@@ -125,7 +126,7 @@ final class PassStore {
     /// Только для скриншотов в симуляторе: пропуск с придуманными данными
     func demoFill() {
         demo = true
-        Keychain.set(Self.keyName(42), String(repeating: "ab", count: 32))
+        demoKey = String(repeating: "ab", count: 32)   // в неподписанном симуляторе Связка ключей недоступна
         info = Info(userId: 42, name: "Алексей Смирнов", photo: nil, username: "alex.fit", since: 1_773_000_000_000, premium: true,
                     clubs: [Club(id: 1, name: "Iron Gym", kindTitle: "Зал", role: "member"), Club(id: 2, name: "Run Club Екб", kindTitle: "Клуб", role: "member")])
     }
@@ -232,20 +233,28 @@ struct HoloShine: View {
                          Color(hex: 0x9B7BFF), Color(hex: 0xFF5ACD)],
                 startPoint: UnitPoint(x: -0.4 + dx * 0.9, y: -0.2 + dy * 0.6),
                 endPoint: UnitPoint(x: 1.4 + dx * 0.9, y: 1.2 + dy * 0.6))
-                .opacity(dark ? 0.32 : 0.16)
-                .blendMode(dark ? .colorDodge : .multiply)
+                .opacity(dark ? 0.16 : 0.16)
+                .blendMode(dark ? .plusLighter : .multiply)
+                .mask {
+                    // перелив идёт полосами, а не заливает всю карточку
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.0), .init(color: .white, location: 0.3),
+                        .init(color: .clear, location: 0.5), .init(color: .white, location: 0.72), .init(color: .clear, location: 1.0)
+                    ], startPoint: UnitPoint(x: 0 + dx * 0.6, y: 0), endPoint: UnitPoint(x: 1 + dx * 0.6, y: 1))
+                }
             // узкая блестящая полоса
             LinearGradient(stops: [
                 .init(color: .clear, location: 0.0),
-                .init(color: .white.opacity(dark ? 0.22 : 0.5), location: 0.48),
+                .init(color: .white.opacity(dark ? 0.12 : 0.5), location: 0.48),
                 .init(color: .clear, location: 0.62)
             ], startPoint: UnitPoint(x: 0 - dx * 0.8, y: 0 - dy * 0.5), endPoint: UnitPoint(x: 1 - dx * 0.8, y: 1 - dy * 0.5))
                 .blendMode(.screen)
             // мягкий блик «от лампы»
-            RadialGradient(colors: [.white.opacity(dark ? 0.28 : 0.45), .clear], center: UnitPoint(x: 0.5 - dx * 0.7, y: 0.35 - dy * 0.7),
-                           startRadius: 2, endRadius: 260)
+            RadialGradient(colors: [.white.opacity(dark ? 0.14 : 0.45), .clear], center: UnitPoint(x: 0.5 - dx * 0.7, y: 0.35 - dy * 0.7),
+                           startRadius: 2, endRadius: dark ? 200 : 260)
                 .blendMode(.screen)
         }
+        .compositingGroup()
         .allowsHitTesting(false)
     }
 }
@@ -290,6 +299,7 @@ struct PassCardView: View {
         .frame(maxWidth: 330)
         .background {
             ZStack {
+                Color(hex: 0x0B0C0E)
                 LinearGradient(colors: [Color(hex: 0x1B1E22), Color(hex: 0x0B0C0E)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 RadialGradient(colors: [Color.lime.opacity(0.35), .clear], center: .topTrailing, startRadius: 4, endRadius: 260)
                 HoloShine(tilt: t, dark: true)
@@ -311,7 +321,8 @@ struct PassCardView: View {
             Avatar(url: API.media(store.info?.photo ?? model.me?.photoUrl), name: store.info?.name ?? model.me?.displayName ?? "", size: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.info?.name ?? model.me?.displayName ?? "OXION")
-                    .font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white).lineLimit(1)
+                    .font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.75)
                 if let u = store.info?.username {
                     Text("@" + u).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
                 }
