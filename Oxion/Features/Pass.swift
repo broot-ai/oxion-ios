@@ -118,6 +118,15 @@ final class PassStore {
         await refresh()
     }
 
+    #if DEBUG
+    /// Только для скриншотов в симуляторе: пропуск с придуманными данными
+    func demoFill() {
+        Keychain.set(Self.keyName(42), String(repeating: "ab", count: 32))
+        info = Info(userId: 42, name: "Алексей Смирнов", photo: nil, username: "alex.fit", since: 1_773_000_000_000, premium: true,
+                    clubs: [Club(id: 1, name: "Iron Gym", kindTitle: "Зал", role: "member"), Club(id: 2, name: "Run Club Екб", kindTitle: "Клуб", role: "member")])
+    }
+    #endif
+
     func clear() {
         if let uid = info?.userId { Keychain.set(Self.keyName(uid), nil) }
         info = nil
@@ -166,7 +175,11 @@ struct TiltCard<Content: View>: View {
 
     var body: some View {
         Group {
-            if active {
+            if let t = TiltDemo.value {
+                content(t)
+                    .rotation3DEffect(.degrees(-t.height * maxAngle), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+                    .rotation3DEffect(.degrees(t.width * maxAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+            } else if active {
                 TimelineView(.animation) { _ in
                     let t = current()
                     content(t)
@@ -198,6 +211,9 @@ struct TiltCard<Content: View>: View {
         return CGSize(width: max(-1, min(1, dx)), height: max(-1, min(1, dy)))
     }
 }
+
+/// Неподвижный наклон для скриншотов (в симуляторе нет датчиков)
+enum TiltDemo { static var value: CGSize? }
 
 /// Перелив: радужная полоса и блик, которые бегут по карточке при наклоне
 struct HoloShine: View {
@@ -393,6 +409,7 @@ struct PassVerify: Decodable {
 struct PassGateView: View {
     var initialCode: String?
     var clubId: Int?
+    var demo: PassVerify? = nil
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage("pass_gate_club") private var savedClub = 0
@@ -475,6 +492,7 @@ struct PassGateView: View {
         .task {
             guard !started else { return }
             started = true
+            if let demo { result = demo; lastCode = "demo"; clubs = [PassStore.Club(id: 1, name: "Iron Gym", kindTitle: "Зал", role: "admin")]; selected = 1; return }
             await loadClubs()
             if let c = initialCode { await verify(c) } else { scanning = true }
         }

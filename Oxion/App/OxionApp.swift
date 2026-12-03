@@ -68,7 +68,7 @@ struct OxionApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            DemoSwitch()
                 .environment(model)
                 .modifier(AppTextSize())
                 // первый свайп сверху — приложению: шторка «Устройства» от Dynamic Island

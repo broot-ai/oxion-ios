@@ -1,0 +1,61 @@
+name: Скриншоты в симуляторе
+on:
+  workflow_dispatch:
+    inputs:
+      shots:
+        description: "Экраны через пробел (аргумент -oxDemo)"
+        default: "pass card settings gate gate_bad"
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | grep -vi beta | sort -V | tail -1 || true)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"; xcodebuild -version
+          xcodebuild -showsdks | grep -q iphonesimulator || xcodebuild -downloadPlatform iOS
+      - run: brew install xcodegen && xcodegen generate
+      - name: Собрать для симулятора
+        run: |
+          xcodebuild -project Oxion.xcodeproj -scheme Oxion -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -60; exit 1; }
+      - name: Снять экраны
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
+          c=c or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          print(c[-1]['udid'])")
+          echo "симулятор $UDID"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark || true
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Oxion.app"
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          for s in ${{ github.event.inputs.shots || 'pass card settings gate gate_bad' }}; do
+            xcrun simctl terminate "$UDID" ru.oxion.app 2>/dev/null || true
+            xcrun simctl launch "$UDID" ru.oxion.app -oxDemo "$s"
+            sleep 9
+            xcrun simctl io "$UDID" screenshot "shots/$s.png"
+          done
+          ls -la shots
+      - name: Выложить в ветку screens
+        run: |
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan screens
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          git add -f shots/*.png
+          git commit -qm "Скриншоты ${{ github.sha }}"
+          git push -f origin screens
+      - if: failure()
+        run: |
+          grep -E "error:" build.log | sort -u | head -60 > errors.txt || echo "нет build.log" > errors.txt
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan screens-log; git rm -rfq --cached . >/dev/null 2>&1 || true
+          git add -f errors.txt; git commit -qm log; git push -f origin screens-log
