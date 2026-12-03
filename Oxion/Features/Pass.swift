@@ -78,8 +78,11 @@ final class PassStore {
         return Keychain.get(Self.keyName(uid)) != nil
     }
 
+    /// демо-режим для скриншотов: без сети (иначе ответ «не вошли» разлогинит симулятор)
+    private var demo = false
+
     func refresh() async {
-        guard !loading else { return }
+        guard !loading, !demo else { return }
         loading = true
         defer { loading = false }
         do {
@@ -121,6 +124,7 @@ final class PassStore {
     #if DEBUG
     /// Только для скриншотов в симуляторе: пропуск с придуманными данными
     func demoFill() {
+        demo = true
         Keychain.set(Self.keyName(42), String(repeating: "ab", count: 32))
         info = Info(userId: 42, name: "Алексей Смирнов", photo: nil, username: "alex.fit", since: 1_773_000_000_000, premium: true,
                     clubs: [Club(id: 1, name: "Iron Gym", kindTitle: "Зал", role: "member"), Club(id: 2, name: "Run Club Екб", kindTitle: "Клуб", role: "member")])
