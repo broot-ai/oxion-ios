@@ -186,6 +186,8 @@ final class AppModel {
     var productBox: IdBox?
     /// окно отметки по NFC (из ссылки oxion://nfc или …/n/… с метки)
     var nfcScan = false
+    /// открыть камеру-сканер QR сразу (кнопка в Пункте управления)
+    var openScanner = false
     /// профиль, открытый по ссылке …/@имя или упоминанию @имя
     var profileBox: IdBox?
     /// ветка, открытая по ссылке …/t/123
@@ -293,6 +295,8 @@ final class AppModel {
             QRRoutes.open(parts[1], model: self)
         case "nfc":
             nfcScan = true
+        case "scan":
+            openScanner = true
         case "product" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { productBox = IdBox(id: id) }
         case "user" where parts.count > 1:
@@ -596,6 +600,9 @@ struct MainTabView: View {
             if model.sheet == nil { model.sheet = .whatsNew }
         }
         .fullScreenCover(isPresented: $scanning) { QRScanScreen { scanned($0) } }
+        .onChange(of: model.openScanner, initial: true) {
+            if model.openScanner { model.openScanner = false; scanning = true }
+        }
         .sheet(item: $scanUser) { b in NavigationStack { UserProfileView(userId: b.id) } }
         .fullScreenCover(item: $passGate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
         .transaction { t in

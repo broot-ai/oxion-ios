@@ -22,7 +22,7 @@ struct SnapProvider: TimelineProvider {
 
 private let oxOrange = Color(red: 1.0, green: 0.62, blue: 0.26)
 
-private struct WidgetBG: View {
+struct WidgetBG: View {
     var body: some View {
         ZStack {
             Color(red: 0.05, green: 0.055, blue: 0.06)

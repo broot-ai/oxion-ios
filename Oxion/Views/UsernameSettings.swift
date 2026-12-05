@@ -329,6 +329,7 @@ enum ProfileLink {
             // кнопка «Открыть в приложении» на веб-карточке QR: oxion://q/<код>
             if host == "q", let first = rest.first, QRRoutes.isCode(first) { return "qr/" + first }
             if host == "nfc" { return "nfc" }
+            if host == "scan" { return "scan" }
             if (host == "club" || host == "ref"), let first = rest.first { return host + "/" + first + (rest.count > 1 ? "/" + rest[1] : "") }
             return nil
         }
