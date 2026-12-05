@@ -318,8 +318,11 @@ struct NFCWriteSheet: View {
         struct T: Decodable, Hashable { let id: Int; let uid: String? }
         let id: Int; let name: String; let username: String?; let photo: String?; let tag: T?
     }
+    struct ClubHit: Decodable, Identifiable, Hashable {
+        let id: Int; let name: String; let kindTitle: String?; let tag: UserHit.T?
+    }
     private struct Users: Decodable { let items: [UserHit] }
-    private struct Clubs: Decodable { let items: [PassStore.Club] }
+    private struct Clubs: Decodable { let items: [ClubHit] }
     private struct Prep: Decodable { let tag: NFCTagItem; let writeUrl: String?; let secure: Bool? }
     private struct One: Decodable { let tag: NFCTagItem }
 
@@ -327,9 +330,9 @@ struct NFCWriteSheet: View {
     @State private var kind = "user"
     @State private var query = ""
     @State private var users: [UserHit] = []
-    @State private var clubs: [PassStore.Club] = []
+    @State private var clubs: [ClubHit] = []
     @State private var user: UserHit?
-    @State private var club: PassStore.Club?
+    @State private var club: ClubHit?
     @State private var label = ""
     @State private var nfc = OxNFC()
     @State private var state: WState = .form
@@ -338,7 +341,7 @@ struct NFCWriteSheet: View {
 
     private var replaceId: Int? {
         if let replace { return replace.id }
-        return user?.tag?.id
+        return kind == "user" ? user?.tag?.id : club?.tag?.id
     }
     private var ready: Bool { kind == "user" ? user != nil : club != nil }
 
@@ -374,7 +377,7 @@ struct NFCWriteSheet: View {
                 if let r = replace {
                     kind = r.kind
                     if let u = r.user { user = UserHit(id: u.id, name: u.name, username: nil, photo: u.photo, tag: .init(id: r.id, uid: r.uid)) }
-                    if let c = r.club { club = PassStore.Club(id: c.id, name: c.name, kindTitle: nil, role: nil) }
+                    if let c = r.club { club = ClubHit(id: c.id, name: c.name, kindTitle: nil, tag: .init(id: r.id, uid: r.uid)) }
                 }
                 if let c: Clubs = try? await API.call("/admin/nfc/clubs") { clubs = c.items }
             }
@@ -396,7 +399,7 @@ struct NFCWriteSheet: View {
                 .pickerStyle(.segmented)
             } footer: {
                 Text(kind == "user" ? "Личная метка (брелок, наклейка): человек прикладывает её к своему iPhone, или сотрудник клуба — к своему."
-                                    : "Метка на входе в зал: каждый пришедший прикладывает к ней свой iPhone.")
+                                    : "Одна универсальная метка на зал: каждый пришедший прикладывает к ней свой iPhone. Посещение записывается и человеку, и в учёт зала.")
             }
         }
         if kind == "user" {
@@ -441,8 +444,12 @@ struct NFCWriteSheet: View {
                     Text(c.name)
                 } else {
                     Picker("Зал", selection: $club) {
-                        Text("Выберите").tag(PassStore.Club?.none)
-                        ForEach(clubs) { c in Text(c.name).tag(PassStore.Club?.some(c)) }
+                        Text("Выберите").tag(ClubHit?.none)
+                        ForEach(clubs) { c in Text(c.name + (c.tag != nil ? " · есть метка" : "")).tag(ClubHit?.some(c)) }
+                    }
+                    if let t = club?.tag {
+                        Label("У зала уже есть метка \(t.uid ?? "") — новая заменит её. У зала одна универсальная метка.", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption).foregroundStyle(.orange)
                     }
                 }
             }

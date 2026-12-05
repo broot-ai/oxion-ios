@@ -647,3 +647,142 @@ struct VisitDetailView: View {
         }
     }
 }
+
+
+// MARK: - Учёт зала (для владельца, админов и тренеров клуба)
+
+struct ClubVisitsView: View {
+    let clubId: Int
+    var title: String = "Посещения зала"
+    /// для скриншотов: JSON ответа вместо запроса
+    var demoJSON: String? = nil
+
+    struct Person: Decodable, Hashable { let id: Int; let name: String; let photo: String? }
+    struct NowIn: Decodable, Hashable { let user: Person; let inAt: Double }
+    struct Item: Decodable, Identifiable, Hashable {
+        let id: Int; let user: Person; let inAt: Double; let outAt: Double?; let durationS: Int?; let status: String; let src: String?
+    }
+    struct Stats: Decodable { let today: Int; let week: Int; let month: Int; let peopleMonth: Int; let avgS: Int? }
+    struct Tag: Decodable { let id: Int; let uid: String?; let status: String; let statusName: String?; let secure: Bool; let lastScanAt: Double? }
+    private struct Reply: Decodable { let nowIn: [NowIn]; let stats: Stats; let items: [Item]; let tag: Tag? }
+
+    @State private var data: Reply?
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let d = data {
+                    tagCard(d.tag)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        tile("Сейчас в зале", "\(d.nowIn.count)", "person.3.fill")
+                        tile("Сегодня", "\(d.stats.today)", "sun.max.fill")
+                        tile("За неделю", "\(d.stats.week)", "calendar")
+                        tile("За 30 дней", "\(d.stats.month) · \(d.stats.peopleMonth) чел.", "chart.bar.fill")
+                        tile("Среднее время", GymFmt.duration(d.stats.avgS), "clock.fill")
+                    }
+                    if !d.nowIn.isEmpty {
+                        Text("Сейчас в зале").font(.title3.bold())
+                        VStack(spacing: 0) {
+                            ForEach(d.nowIn, id: \.self) { n in
+                                HStack(spacing: 12) {
+                                    Avatar(url: API.media(n.user.photo), name: n.user.name, size: 38)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(n.user.name).font(.subheadline.weight(.semibold))
+                                        Text("вход в \(GymFmt.time(n.inAt))").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(timerInterval: Date(timeIntervalSince1970: n.inAt / 1000)...Date.distantFuture, countsDown: false)
+                                        .font(.subheadline.monospacedDigit().weight(.bold)).foregroundStyle(Color.lime)
+                                        .frame(width: 80, alignment: .trailing)
+                                }
+                                .padding(.vertical, 8)
+                            }
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .background(Color.oxCard2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    Text("Журнал").font(.title3.bold())
+                    if d.items.isEmpty {
+                        Text("Посещений пока нет. Повесьте метку зала на входе — каждый пришедший прикладывает к ней iPhone.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    ForEach(d.items) { v in
+                        HStack(spacing: 12) {
+                            Avatar(url: API.media(v.user.photo), name: v.user.name, size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(v.user.name).font(.subheadline.weight(.semibold))
+                                Text(GymFmt.day(v.inAt) + " · " + GymFmt.time(v.inAt) + (v.outAt != nil ? "–" + GymFmt.time(v.outAt) : ""))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(v.status == "active" ? "в зале" : v.status == "unclosed" ? "без выхода" : GymFmt.duration(v.durationS))
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(v.status == "active" ? Color.lime : v.status == "unclosed" ? .orange : .primary)
+                        }
+                        .padding(12)
+                        .background(Color.oxCard2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                } else if let error {
+                    ContentUnavailableView("Не удалось загрузить", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 18).fill(Color.oxCard2).frame(height: 70) }
+                        .redacted(reason: .placeholder)
+                }
+            }
+            .padding(16)
+        }
+        .background(Color.oxBg.ignoresSafeArea())
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
+        .task {
+            await load()
+            // «кто сейчас в зале» обновляем раз в 30 секунд, пока экран открыт
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                await load()
+            }
+        }
+    }
+
+    private func tagCard(_ t: Tag?) -> some View {
+        HStack(spacing: 12) {
+            IconBubble(icon: t?.secure == true ? "checkmark.shield.fill" : "wave.3.right", size: 42)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(t == nil ? "У зала нет NFC-метки" : "Метка зала · \(t?.statusName ?? "")").font(.headline)
+                Text(t == nil ? "Администратор OXION записывает её в NFC Manager — одна метка на зал" : "UID \(t?.uid ?? "—")" + (t?.lastScanAt.map { " · последнее касание " + GymFmt.time($0) } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(14)
+        .background(Color.oxCard2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func tile(_ title: String, _ value: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon).font(.caption).foregroundStyle(Color.lime)
+            Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.oxCard2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func load() async {
+        do {
+            let r: Reply
+            if let demoJSON {
+                let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase
+                r = try d.decode(Reply.self, from: Data(demoJSON.utf8))
+            } else {
+                r = try await API.call("/visits/club/\(clubId)")
+            }
+            withAnimation(.snappy) { data = r; error = nil }
+        } catch {
+            if data == nil { self.error = error.localizedDescription }
+        }
+    }
+}

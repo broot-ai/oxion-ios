@@ -38,6 +38,7 @@ private struct DemoShotView: View {
                 case "visits": NavigationStack { VisitsView(demoJSON: Self.visitsJSON) }
                 case "visit": NavigationStack { VisitDetailView(visitId: 1, initial: Self.visitDetail, offline: true) }
                 case "nfc_admin": NavigationStack { NFCManagerView(demoJSON: Self.tagsJSON) }
+                case "club_visits": NavigationStack { ClubVisitsView(clubId: 1, title: "Iron Gym", demoJSON: Self.clubJSON) }
                 default: RootView()
                 }
             }
@@ -89,6 +90,18 @@ private struct DemoShotView: View {
         }
         return try! decoder.decode(NFCScanReply.self, from: Data(j.utf8))
     }
+    static var clubJSON: String {
+        let n = nowMs
+        func p(_ id: Int, _ name: String) -> String { #"{"id":\#(id),"name":"\#(name)","photo":null}"# }
+        let now = [(7, "Мария Петрова", 52), (42, "Алексей Смирнов", 38), (15, "Дмитрий Орлов", 11)]
+            .map { #"{"user":\#(p($0.0, $0.1)),"in_at":\#(n - $0.2 * 60_000)}"# }.joined(separator: ",")
+        let items = [(31, 15, "Дмитрий Орлов", 11, nil as Int?, "active"), (30, 42, "Алексей Смирнов", 38, nil, "active"), (29, 7, "Мария Петрова", 52, nil, "active"),
+                     (28, 12, "Игорь Волков", 140, 72, "closed"), (27, 9, "Анна Ким", 190, 95, "closed"), (26, 21, "Олег Савин", 260, nil, "unclosed")]
+            .map { #"{"id":\#($0.0),"user":\#(p($0.1, $0.2)),"in_at":\#(n - $0.3 * 60_000),"out_at":\#($0.4.map { "\(n - ($0.3 - 0) * 60_000 + $0 * 60_000)" } ?? "null"),"duration_s":\#($0.4.map { "\($0 * 60)" } ?? "null"),"status":"\#($0.5)","src":"gym_tag"}"# }
+            .joined(separator: ",")
+        return #"{"now_in":[\#(now)],"stats":{"today":14,"week":96,"month":402,"people_month":118,"avg_s":4620},"items":[\#(items)],"tag":{"id":2,"uid":"04C1C1C1C1C1C1","status":"active","status_name":"Активна","secure":false,"last_scan_at":\#(n - 600_000)}}"#
+    }
+
     static var tagsJSON: String {
         let n = nowMs
         return #"""

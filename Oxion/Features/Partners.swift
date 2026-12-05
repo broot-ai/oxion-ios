@@ -467,6 +467,9 @@ struct ClubView: View {
             Button { gate = PassGateItem(code: nil, clubId: c.id) } label: {
                 Label("Проверка пропусков на входе", systemImage: "person.badge.shield.checkmark.fill")
             }
+            NavigationLink { ClubVisitsView(clubId: c.id, title: c.name) } label: {
+                Label("Посещения по NFC: кто в зале, журнал", systemImage: "wave.3.right")
+            }
             Button { memberName = ""; addMember = true } label: { Label("Добавить тренера или админа", systemImage: "person.badge.plus") }
         } header: { Text("Управление") }
 
