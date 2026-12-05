@@ -93,12 +93,28 @@ private struct DemoShotView: View {
     static var clubJSON: String {
         let n = nowMs
         func p(_ id: Int, _ name: String) -> String { #"{"id":\#(id),"name":"\#(name)","photo":null}"# }
-        let now = [(7, "Мария Петрова", 52), (42, "Алексей Смирнов", 38), (15, "Дмитрий Орлов", 11)]
-            .map { #"{"user":\#(p($0.0, $0.1)),"in_at":\#(n - $0.2 * 60_000)}"# }.joined(separator: ",")
-        let items = [(31, 15, "Дмитрий Орлов", 11, nil as Int?, "active"), (30, 42, "Алексей Смирнов", 38, nil, "active"), (29, 7, "Мария Петрова", 52, nil, "active"),
-                     (28, 12, "Игорь Волков", 140, 72, "closed"), (27, 9, "Анна Ким", 190, 95, "closed"), (26, 21, "Олег Савин", 260, nil, "unclosed")]
-            .map { #"{"id":\#($0.0),"user":\#(p($0.1, $0.2)),"in_at":\#(n - $0.3 * 60_000),"out_at":\#($0.4.map { "\(n - ($0.3 - 0) * 60_000 + $0 * 60_000)" } ?? "null"),"duration_s":\#($0.4.map { "\($0 * 60)" } ?? "null"),"status":"\#($0.5)","src":"gym_tag"}"# }
-            .joined(separator: ",")
+        var nowParts: [String] = []
+        for (id, name, ago) in [(7, "Мария Петрова", 52), (42, "Алексей Смирнов", 38), (15, "Дмитрий Орлов", 11)] {
+            let at: Int = n - ago * 60_000
+            nowParts.append(#"{"user":\#(p(id, name)),"in_at":\#(at)}"#)
+        }
+        let now = nowParts.joined(separator: ",")
+        struct V { let id: Int; let uid: Int; let name: String; let ago: Int; let dur: Int?; let st: String }
+        let rows: [V] = [V(id: 31, uid: 15, name: "Дмитрий Орлов", ago: 11, dur: nil, st: "active"),
+                         V(id: 30, uid: 42, name: "Алексей Смирнов", ago: 38, dur: nil, st: "active"),
+                         V(id: 29, uid: 7, name: "Мария Петрова", ago: 52, dur: nil, st: "active"),
+                         V(id: 28, uid: 12, name: "Игорь Волков", ago: 140, dur: 72, st: "closed"),
+                         V(id: 27, uid: 9, name: "Анна Ким", ago: 190, dur: 95, st: "closed"),
+                         V(id: 26, uid: 21, name: "Олег Савин", ago: 260, dur: nil, st: "unclosed")]
+        var parts: [String] = []
+        for v in rows {
+            let inAt: Int = n - v.ago * 60_000
+            var out = "null", dur = "null"
+            if let d = v.dur { out = String(inAt + d * 60_000); dur = String(d * 60) }
+            let user: String = p(v.uid, v.name)
+            parts.append(#"{"id":\#(v.id),"user":\#(user),"in_at":\#(inAt),"out_at":\#(out),"duration_s":\#(dur),"status":"\#(v.st)","src":"gym_tag"}"#)
+        }
+        let items = parts.joined(separator: ",")
         return #"{"now_in":[\#(now)],"stats":{"today":14,"week":96,"month":402,"people_month":118,"avg_s":4620},"items":[\#(items)],"tag":{"id":2,"uid":"04C1C1C1C1C1C1","status":"active","status_name":"Активна","secure":false,"last_scan_at":\#(n - 600_000)}}"#
     }
 
