@@ -75,7 +75,9 @@ targets:
         NSCameraUsageDescription: Oxion использует камеру для видеозвонков, фото и видео в ленте и чатах.
         NSMicrophoneUsageDescription: Oxion использует микрофон для звонков, голосовых и видеосообщений.
         NSPhotoLibraryUsageDescription: Oxion открывает галерею, чтобы вы могли загрузить фото и видео.
-        NFCReaderUsageDescription: OXION читает NFC-метку клуба, чтобы отметить посещение.
+        NFCReaderUsageDescription: OXION читает и записывает NFC-метки, чтобы отметить вход и выход из зала.
+        com.apple.developer.nfc.readersession.iso7816.select-identifiers:
+          - D2760000850101
         NSHealthShareUsageDescription: Oxion читает шаги, калории, дистанцию, сон, пульс покоя и вес из «Здоровья», чтобы показать прогресс вам и вашему тренеру.
         NSHealthUpdateUsageDescription: Oxion может сохранять ваши тренировки в «Здоровье».
         NSLocationWhenInUseUsageDescription: OXION использует геопозицию, чтобы показать тренеров рядом, записать маршрут пробежки, а курьерам OXION FOOD — передавать клиенту своё положение.

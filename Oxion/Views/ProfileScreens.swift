@@ -1286,10 +1286,13 @@ struct PlatformView: View {
                         .oxCardBG(18)
                     }
                     .buttonStyle(.plain)
-                    NavigationLink { NFCTagsAdminView() } label: {
+                    NavigationLink { NFCManagerView() } label: {
                         HStack {
                             IconBubble(icon: "wave.3.right.circle.fill", size: 38)
-                            Text("NFC-метки клубов").font(.headline)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("NFC Manager").font(.headline)
+                                Text("Запись меток, привязка к людям и залам, блокировка").font(.caption).foregroundStyle(Color.oxHint)
+                            }
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(Color.oxHint)
                         }

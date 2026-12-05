@@ -248,7 +248,7 @@ struct ProfileView: View {
         list.append(OxSearchItem("Сканер еды", I, "text.viewfinder", Color(hex: 0x3FD6C9), ["калории", "бжу", "еда", "питание", "состав", "сканер", "продукты", "белок"], push: { LabelScannerView() }))
             list.append(OxSearchItem("Будильники", I, "alarm.fill", Color(hex: 0xF0A030), ["будильник", "напоминания", "alarm", "утро", "подъем"], push: { AlarmSettingsView() }))
             list.append(OxSearchItem("Умные устройства", I, "dot.radiowaves.left.and.right", Color(hex: 0x3478F6), ["bluetooth", "блютуз", "пульсометр", "датчик", "часы", "наушники", "гаджеты", "колонка"], push: { DevicePanelView() }))
-            list.append(OxSearchItem("Отметка в зале по NFC", I, "wave.3.right", Color(hex: 0x3FD6C9), ["nfc", "зал", "отметка", "чекин", "check in", "посещение", "метка"], push: { NFCCheckInView() }))
+            list.append(OxSearchItem("Посещения зала по NFC", I, "wave.3.right", Color(hex: 0x3FD6C9), ["nfc", "зал", "отметка", "чекин", "check in", "посещение", "метка", "вход", "выход"], push: { VisitsView() }))
             list.append(OxSearchItem("Тренировка вместе (SharePlay)", I, "shareplay", Color(hex: 0x34C759), ["facetime", "вместе", "совместная тренировка", "видеозвонок", "shareplay", "с другом"], push: { SharePlayView() }))
             list.append(OxSearchItem("Музыка для тренировки", M, "music.note", Color(hex: 0xFF3B5C), ["музыка", "плейлист", "треки", "песни", "apple music", "звук"], push: { WorkoutMusicView() }))
             list.append(OxSearchItem("Не отвлекаться", M, "hourglass", Color(hex: 0x8E7CFF), ["screen time", "экранное время", "фокус", "блокировка приложений", "соцсети", "отвлекаться"], push: { ScreenTimeLockView() }))

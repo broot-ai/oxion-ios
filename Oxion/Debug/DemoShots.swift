@@ -32,6 +32,12 @@ private struct DemoShotView: View {
                 case "settings": NavigationStack { CardPassSettingsView() }
                 case "gate": PassGateView(demo: Self.verify(ok: true))
                 case "gate_bad": PassGateView(demo: Self.verify(ok: false))
+                case "nfc_in": NFCScanSheet(demo: Self.scan("in"))
+                case "nfc_out": NFCScanSheet(demo: Self.scan("out"))
+                case "nfc_bad": NFCScanSheet(demo: Self.scan("blocked"))
+                case "visits": NavigationStack { VisitsView(demoJSON: Self.visitsJSON) }
+                case "visit": NavigationStack { VisitDetailView(visitId: 1, initial: Self.visitDetail, offline: true) }
+                case "nfc_admin": NavigationStack { NFCManagerView(demoJSON: Self.tagsJSON) }
                 default: RootView()
                 }
             }
@@ -44,6 +50,55 @@ private struct DemoShotView: View {
             let json = #"{"id":42,"name":"Алексей Смирнов","username":"alex.fit","mode":"client","role":"client"}"#
             model.me = try? JSONDecoder().decode(Me.self, from: Data(json.utf8))
         }
+    }
+
+    // ---- NFC и посещения: придуманные данные только для скриншотов ----
+    static var nowMs: Int { Int(Date().timeIntervalSince1970 * 1000) }
+    static let decoder: JSONDecoder = { let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase; return d }()
+
+    static func visitJSON(id: Int, inAgoMin: Int, durMin: Int?, wStart: Int?, wDur: Int?, exercises: Bool = false) -> String {
+        let inAt = nowMs - inAgoMin * 60_000
+        let out = durMin.map { "\(inAt + $0 * 60_000)" } ?? "null"
+        var w = "[]"
+        if let ws = wStart, let wd = wDur {
+            let ex = exercises ? #","exercises":[{"name":"Жим лёжа","type":"wr","unit":"кг","sets":[{"weight":60,"reps":10},{"weight":70,"reps":8},{"weight":75,"reps":6}]},{"name":"Тяга верхнего блока","type":"wr","unit":"кг","sets":[{"weight":55,"reps":12},{"weight":60,"reps":10}]},{"name":"Беговая дорожка","type":"td","unit":"км","sets":[{"duration":900,"distance":2.4}]}]"# : ""
+            w = #"[{"id":\#(id),"workout_id":\#(id),"title":"Грудь и спина","started_at":\#(inAt + ws * 60_000),"finished_at":\#(inAt + (ws + wd) * 60_000),"duration_s":\#(wd * 60)\#(ex)}]"#
+        }
+        let status = durMin == nil ? "active" : "closed"
+        let dur = durMin.map { "\($0 * 60)" } ?? "null"
+        let ws = wDur.map { "\($0 * 60)" } ?? "null"
+        return #"{"id":\#(id),"status":"\#(status)","in_at":\#(inAt),"out_at":\#(out),"duration_s":\#(dur),"club":{"id":1,"name":"Iron Gym"},"place":"Iron Gym","workouts":\#(w),"workout_s":\#(ws)}"#
+    }
+    static var visitsJSON: String {
+        let items = [visitJSON(id: 9, inAgoMin: 38, durMin: nil, wStart: 8, wDur: nil),
+                     visitJSON(id: 8, inAgoMin: 60 * 24 + 100, durMin: 100, wStart: 12, wDur: 73),
+                     visitJSON(id: 7, inAgoMin: 60 * 72 + 80, durMin: 74, wStart: 5, wDur: 58),
+                     visitJSON(id: 6, inAgoMin: 60 * 120 + 90, durMin: 82, wStart: nil, wDur: nil),
+                     visitJSON(id: 5, inAgoMin: 60 * 170 + 60, durMin: 61, wStart: 4, wDur: 49)]
+        return #"{"items":[\#(items.joined(separator: ","))],"active":\#(items[0]),"stats":{"total":23,"time_s":118800,"avg_s":5160,"week":4,"month":13,"last_at":\#(nowMs - 38 * 60_000),"longest_s":8820,"longest_id":2},"next":null}"#
+    }
+    static var visitDetail: GymVisit {
+        try! decoder.decode(GymVisit.self, from: Data(visitJSON(id: 8, inAgoMin: 60 * 24 + 100, durMin: 100, wStart: 12, wDur: 73, exercises: true).utf8))
+    }
+    static func scan(_ kind: String) -> NFCScanReply {
+        let j: String
+        switch kind {
+        case "in": j = #"{"result":"in","self":true,"visit":\#(visitJSON(id: 9, inAgoMin: 0, durMin: nil, wStart: nil, wDur: nil))}"#
+        case "out": j = #"{"result":"out","self":true,"visit":\#(visitJSON(id: 8, inAgoMin: 100, durMin: 100, wStart: 12, wDur: 73))}"#
+        default: j = #"{"result":"blocked","reason":"blocked","message":"Метка временно заблокирована"}"#
+        }
+        return try! decoder.decode(NFCScanReply.self, from: Data(j.utf8))
+    }
+    static var tagsJSON: String {
+        let n = nowMs
+        return #"""
+        {"items":[
+        {"id":4,"uid":"04DE5F1EACC040","kind":"user","secure":true,"status":"active","status_name":"Активна","label":"Брелок №12","user":{"id":42,"name":"Алексей Смирнов"},"club":null,"created_at":\#(n - 864_000_000),"last_scan_at":\#(n - 2_280_000),"scans":46,"visits":23},
+        {"id":3,"uid":"04A1B2C3D4E5F6","kind":"user","secure":false,"status":"active","status_name":"Активна","label":null,"user":{"id":7,"name":"Мария Петрова"},"club":null,"created_at":\#(n - 1_864_000_000),"last_scan_at":\#(n - 86_400_000),"scans":31,"visits":16},
+        {"id":2,"uid":"04C1C1C1C1C1C1","kind":"gym","secure":false,"status":"active","status_name":"Активна","label":"Ресепшен","user":null,"club":{"id":1,"name":"Iron Gym"},"created_at":\#(n - 2_864_000_000),"last_scan_at":\#(n - 600_000),"scans":412,"visits":205},
+        {"id":1,"uid":"04B0B0B0B0B0B0","kind":"user","secure":false,"status":"blocked","status_name":"Заблокирована","label":null,"user":{"id":12,"name":"Игорь Волков"},"club":null,"created_at":\#(n - 3_864_000_000),"last_scan_at":\#(n - 604_800_000),"scans":9,"visits":4}
+        ],"counts":{"active":3,"blocked":1},"sdm_keys":true}
+        """#
     }
 
     static func verify(ok: Bool) -> PassVerify {

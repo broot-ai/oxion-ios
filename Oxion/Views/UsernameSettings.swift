@@ -328,6 +328,7 @@ enum ProfileLink {
             if host == "food" { return (["food"] + rest).joined(separator: "/") }
             // кнопка «Открыть в приложении» на веб-карточке QR: oxion://q/<код>
             if host == "q", let first = rest.first, QRRoutes.isCode(first) { return "qr/" + first }
+            if host == "nfc" { return "nfc" }
             if (host == "club" || host == "ref"), let first = rest.first { return host + "/" + first + (rest.count > 1 ? "/" + rest[1] : "") }
             return nil
         }
@@ -347,6 +348,8 @@ enum ProfileLink {
         if p.count == 2, p[0] == "r" { return "ref/" + p[1] }
         // единые QR-коды OXION: …/q/<код>
         if p.count == 2, p[0] == "q", QRRoutes.isCode(p[1]) { return "qr/" + p[1] }
+        // ссылка с NFC-метки OXION (iPhone прочитал её сам): открываем окно NFC — приложить ещё раз, уже с UID
+        if p.count == 2, p[0] == "n" { return "nfc" }
         // возврат из оплаты и ссылки FOOD: …/app/food, …/app#food/track/12
         if p.count >= 2, p[0] == "app", p[1] == "food" { return (["food"] + p.dropFirst(2)).joined(separator: "/") }
         if let f = url.fragment, f.hasPrefix("food") { return f }

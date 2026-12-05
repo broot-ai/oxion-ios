@@ -184,6 +184,8 @@ final class AppModel {
     var exerciseBox: IdBox?
     /// товар магазина, открытый по QR
     var productBox: IdBox?
+    /// окно отметки по NFC (из ссылки oxion://nfc или …/n/… с метки)
+    var nfcScan = false
     /// профиль, открытый по ссылке …/@имя или упоминанию @имя
     var profileBox: IdBox?
     /// ветка, открытая по ссылке …/t/123
@@ -289,6 +291,8 @@ final class AppModel {
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
         case "qr" where parts.count > 1:
             QRRoutes.open(parts[1], model: self)
+        case "nfc":
+            nfcScan = true
         case "product" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { productBox = IdBox(id: id) }
         case "user" where parts.count > 1:
@@ -641,6 +645,7 @@ struct MainTabView: View {
         }
         .sheet(isPresented: $model.offerLoginKey) { LoginKeyOfferSheet() }
         .sheet(item: $model.exerciseBox) { b in ExerciseSheet(id: b.id) }
+        .sheet(isPresented: $model.nfcScan) { NFCScanSheet() }
         .sheet(item: $model.productBox) { b in
             NavigationStack {
                 ProductView(productId: b.id, onCart: { _ in })

@@ -237,6 +237,7 @@ struct MyCardSheet: View {
     @State private var tab: CardTab
     @State private var panel: Panel?
     @State private var gate: PassGateItem?
+    @State private var nfcScan = false
 
     init(start: CardTab? = nil) {
         _tab = State(initialValue: start ?? CardTab.initial())
@@ -349,7 +350,15 @@ struct MyCardSheet: View {
                     Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Сканировать QR-код") { scanning = true }
+                    Button { nfcScan = true } label: {
+                        Label("NFC", systemImage: "wave.3.right").labelStyle(.titleAndIcon)
+                    }
+                    .accessibilityLabel("Отметиться по NFC")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { scanning = true } label: {
+                        Label("Сканировать QR-код", systemImage: "qrcode.viewfinder").labelStyle(.titleAndIcon)
+                    }
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -374,6 +383,7 @@ struct MyCardSheet: View {
             QRScanScreen { code in handleScan(code) }
         }
         .fullScreenCover(item: $gate) { g in PassGateView(initialCode: g.code, clubId: g.clubId) }
+        .sheet(isPresented: $nfcScan) { NFCScanSheet() }
     }
 
     // MARK: карточка

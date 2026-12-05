@@ -41,7 +41,7 @@ struct EcosystemView: View {
             }
 
             Section("Вместе") {
-                nav("NFC check-in в клубе", "Отметка посещения меткой на входе", "wave.3.right.circle.fill", .paid) { NFCCheckInView() }
+                nav("Посещения зала по NFC", "Вход и выход меткой, время в зале и тренировки", "wave.3.right.circle.fill", .paid) { VisitsView() }
                 nav("SharePlay", "Совместная тренировка в FaceTime", "shareplay", .paid) { SharePlayView() }
             }
         }
