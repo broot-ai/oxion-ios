@@ -94,7 +94,7 @@ enum GymFmt {
         var parts: [String] = []
         if let w = s.weight { parts.append((w.rounded() == w ? String(Int(w)) : String(format: "%.1f", w)) + " " + (unit ?? "кг")) }
         if let r = s.reps { parts.append("\(r) повт.") }
-        if let d = s.duration { parts.append(d >= 60 ? "\(d / 60) мин \(d % 60) с" : "\(d) с") }
+        if let d = s.duration { parts.append(d >= 60 ? (d % 60 == 0 ? "\(d / 60) мин" : "\(d / 60) мин \(d % 60) с") : "\(d) с") }
         if let km = s.distance { parts.append(String(format: "%.2f км", km)) }
         return parts.isEmpty ? "—" : parts.joined(separator: " × ")
     }

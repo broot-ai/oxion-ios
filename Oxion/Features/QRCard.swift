@@ -349,16 +349,14 @@ struct MyCardSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
+                // слева NFC, справа QR — две одинаковые кнопки в одном ряду
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { nfcScan = true } label: {
-                        Label("NFC", systemImage: "wave.3.right").labelStyle(.titleAndIcon)
-                    }
-                    .accessibilityLabel("Отметиться по NFC")
+                    Button("NFC") { nfcScan = true }
+                        .accessibilityLabel("Отметиться по NFC")
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { scanning = true } label: {
-                        Label("Сканировать QR-код", systemImage: "qrcode.viewfinder").labelStyle(.titleAndIcon)
-                    }
+                    Button("Сканировать QR-код") { scanning = true }
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
