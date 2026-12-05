@@ -165,11 +165,14 @@ struct AppLockOverlay: View {
             Rectangle().fill(.ultraThickMaterial).ignoresSafeArea()
             Color.lime.opacity(0.08).ignoresSafeArea()
             VStack(spacing: 18) {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(Color.onLime)
+                // родная иконка приложения — та, что сейчас выбрана на экране «Домой»
+                Image(AppIconPicker.all.first { $0.id == UIApplication.shared.alternateIconName }?.preview ?? "icon-main")
+                    .resizable()
+                    .scaledToFit()
                     .frame(width: 84, height: 84)
-                    .background(Color.lime, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                    .accessibilityHidden(true)
                 Text("OXION").font(.system(size: 26, weight: .black)).tracking(3)
                 if lock.locked {
                     Text("Приложение заблокировано").font(.subheadline).foregroundStyle(.secondary)

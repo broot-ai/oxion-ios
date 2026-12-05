@@ -32,6 +32,9 @@ private struct DemoShotView: View {
                 case "settings": NavigationStack { CardPassSettingsView() }
                 case "gate": PassGateView(demo: Self.verify(ok: true))
                 case "gate_bad": PassGateView(demo: Self.verify(ok: false))
+                case "splash": SplashView()
+                case "resume": ResumeLoadingView()
+                case "lock": AppLockOverlay()
                 case "nfc_in": NFCScanSheet(demo: Self.scan("in"))
                 case "nfc_out": NFCScanSheet(demo: Self.scan("out"))
                 case "nfc_bad": NFCScanSheet(demo: Self.scan("blocked"))
