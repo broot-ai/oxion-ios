@@ -306,7 +306,7 @@ struct NFCScanSheet: View {
 
     private func start() {
         guard OxNFC.available else {
-            phase = .failed("На этом устройстве нет NFC. Отметка по метке работает на iPhone 7 и новее.", icon: "iphone.slash")
+            phase = .failed(OxNFC.unavailableReason, icon: "lock.shield")
             Haptic.error()
             return
         }

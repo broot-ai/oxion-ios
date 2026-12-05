@@ -1,5 +1,6 @@
 import Foundation
 import CoreNFC
+import UIKit
 
 // MARK: - Чтение и запись NFC-меток (Core NFC)
 //
@@ -29,7 +30,7 @@ enum OxNFCError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupported: return "На этом устройстве нет NFC. Нужен iPhone 7 или новее"
+        case .unsupported: return OxNFC.unavailableReason
         case .cancelled: return "Сканирование отменено"
         case .timeout: return "Метку не нашли за отведённое время"
         case .readOnly: return "Метка защищена от записи"
@@ -41,6 +42,18 @@ enum OxNFCError: LocalizedError {
 
 final class OxNFC: NSObject, NFCTagReaderSessionDelegate {
     static var available: Bool { NFCTagReaderSession.readingAvailable }
+
+    /// Почему NFC недоступен. Любой iPhone с iOS 26 умеет NFC, поэтому на iPhone причина почти всегда в подписи:
+    /// iOS включает NFC только для приложений, подписанных с разрешением «NFC Tag Reading» (платный Apple Developer).
+    /// Бесплатный аккаунт и Sideloadly это разрешение не дают — система отвечает «NFC нет».
+    static var unavailableReason: String {
+        #if targetEnvironment(simulator)
+        return "В симуляторе NFC нет — проверьте на iPhone"
+        #else
+        if UIDevice.current.userInterfaceIdiom != .phone { return "На iPad нет NFC — отметка по метке работает только на iPhone" }
+        return "NFC выключен в этой сборке OXION: она подписана без разрешения Apple на NFC (бесплатный аккаунт / Sideloadly). Нужна сборка, подписанная платным аккаунтом Apple Developer. Пока можно отмечаться по QR-пропуску."
+        #endif
+    }
 
     private var session: NFCTagReaderSession?
     private var handler: ((NFCReadResult) async throws -> NFCStep)?
