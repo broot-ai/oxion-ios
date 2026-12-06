@@ -22,14 +22,13 @@ struct OxSettingsHeader: View {
             Image(systemName: icon)
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(tint)
-                .symbolRenderingMode(.hierarchical)
+                .symbolRenderingMode(.monochrome)
                 .frame(width: 62, height: 62)
                 .background(
                     LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom),
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                 )
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.08)))
-                .shadow(color: tint.opacity(0.25), radius: 12, y: 4)
             Text(title)
                 .font(.system(size: 26, weight: .heavy))
                 .fixedSize(horizontal: false, vertical: true)
