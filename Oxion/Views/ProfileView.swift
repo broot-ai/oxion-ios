@@ -24,7 +24,9 @@ struct ProfileView: View {
     }
 
     private var content: some View {
-        Group {
+        // ZStack, а не Group: модификаторы Group применяются к каждой ветке отдельно — строка поиска
+        // пересоздавалась при первом совпадении, клавиатура закрывалась, и палец попадал в результаты
+        ZStack {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 mainList
             } else {
@@ -216,7 +218,8 @@ struct ProfileView: View {
                 }
             }
         }
-        .scrollDismissesKeyboard(.immediately)
+        // клавиатура уходит, только когда человек сам листает результаты
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private var searchItems: [OxSearchItem] {
@@ -439,59 +442,94 @@ struct EditProfileSheet: View {
 
 struct AppSettingsHubView: View {
     @AppStorage("ox.browser.inapp") private var inAppBrowser = true
+    @AppStorage("haptic_level") private var hapticLevel = "normal"
+    @AppStorage("sounds") private var sounds = true
+    @AppStorage("autoload_photos") private var autoload = true
+    @AppStorage("start_feed") private var startFeed = "foryou"
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        // всё разложено по смыслу, как в «Настройках» iPhone: сначала частое, внизу — редкое
         List {
             Section {
                 link("Уведомления", "bell.badge.fill", Color(hex: 0xFF5A4E)) { NotificationSettingsView() }
+                link("Сообщения и контакты", "bubble.left.and.bubble.right.fill", Color(hex: 0x34C759)) { MessageSettingsView() }
+                link("Звонки", "phone.fill", Color(hex: 0x34C759)) { CallSettingsView() }
                 link("Язык · Language", "globe", Color(hex: 0x3FD6C9)) { LanguageSettingsView() }
+            } header: { Text("Основные") }
+
+            Section {
                 link("Оформление", "paintbrush.fill", Color(hex: 0x8E7CFF)) { AppearanceSettingsView() }
                 link("Визитка и пропуск", "wallet.pass.fill", Color(hex: 0x30C46A)) { CardPassSettingsView() }
-                link("Блокировка и Face ID", "lock.fill", Color(hex: 0x34C759)) { AppLockSettingsView() }
-                link("Хранилище OXION", "tray.full.fill", Color(hex: 0x30B0C7)) { LibraryView() }
-                link("ИИ и данные", "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF)) { AIConsentSettingsView() }
-                link("ИИ-ассистенты (MCP)", "sparkles", Color(hex: 0x8E5CF7)) { McpSettingsView() }
-                link("Звонки", "phone.fill", Color(hex: 0x34C759)) { CallSettingsView() }
                 link("Кольцевая подсветка", "lightbulb.max.fill", Color(hex: 0xF5C04A)) { EdgeLightSettingsView() }
-                link("Энергосбережение", "battery.50percent", Color(hex: 0xF0A030)) { EnergySettingsView() }
-                link("Данные и память", "internaldrive.fill", Color(hex: 0x3478F6)) { DataStorageView() }
-            }
+                Picker(selection: $hapticLevel) {
+                    Text("Выкл.").tag("off"); Text("Мягкая").tag("soft"); Text("Обычная").tag("normal"); Text("Сильная").tag("strong")
+                } label: {
+                    HStack(spacing: 14) { OxRowIcon(icon: "iphone.radiowaves.left.and.right", tint: Color(hex: 0xFF9F0A)); Text("Вибрация") }
+                }
+                Toggle(isOn: $sounds) {
+                    HStack(spacing: 14) { OxRowIcon(icon: "speaker.wave.2.fill", tint: Color(hex: 0xFF3B5C)); Text("Звуки") }
+                }
+                .tint(Color.lime)
+            } header: { Text("Внешний вид и отклик") }
+
             Section {
-                link("Конфиденциальность и безопасность", "hand.raised.fill", Color(hex: 0x3B8CF5)) { SafetyView() }
-                link("Сообщения", "bubble.left.and.bubble.right.fill", Color(hex: 0x34C759)) { MessageSettingsView() }
-                link("Доступы и разрешения", "checkmark.shield.fill", Color(hex: 0x0A84FF)) { PermissionsView() }
+                link("Блокировка и \(Biometry.name)", "lock.fill", Color(hex: 0x34C759)) { AppLockSettingsView() }
                 link("Ключи входа · \(Biometry.name)", Biometry.icon, Color(hex: 0x58C770)) { LoginKeysView() }
-            }
-            Section("Тренировки и устройства") {
+                link("Конфиденциальность", "hand.raised.fill", Color(hex: 0x3B8CF5)) { SafetyView() }
+                link("Доступы и разрешения", "checkmark.shield.fill", Color(hex: 0x0A84FF)) { PermissionsView() }
+                link("ИИ и данные", "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF)) { AIConsentSettingsView() }
+            } header: { Text("Безопасность и приватность") }
+
+            Section {
+                Picker(selection: $startFeed) {
+                    Text("Для вас").tag("foryou"); Text("Подписки").tag("following"); Text("Мой город").tag("city")
+                } label: {
+                    HStack(spacing: 14) { OxRowIcon(icon: "rectangle.stack.fill", tint: Color(hex: 0x3FD6C9)); Text("Лента при запуске") }
+                }
+                Toggle(isOn: $autoload) {
+                    HStack(spacing: 14) { OxRowIcon(icon: "photo.fill", tint: Color(hex: 0x34C759)); Text("Автозагрузка фото") }
+                }
+                .tint(Color.lime)
+                Toggle(isOn: $inAppBrowser) {
+                    HStack(spacing: 14) { OxRowIcon(icon: "safari.fill", tint: Color(hex: 0x3478F6)); Text("Открывать ссылки в OXION") }
+                }
+                .tint(Color.lime)
+            } header: { Text("Лента и ссылки") }
+
+            Section {
+                link("Данные и память", "internaldrive.fill", Color(hex: 0x3478F6)) { DataStorageView() }
+                link("Хранилище OXION", "tray.full.fill", Color(hex: 0x30B0C7)) { LibraryView() }
+                link("Энергосбережение", "battery.50percent", Color(hex: 0xF0A030)) { EnergySettingsView() }
+            } header: { Text("Данные и батарея") }
+
+            Section {
                 link("Будильники", "alarm.fill", Color(hex: 0xF0A030)) { AlarmSettingsView() }
                 link("Музыка для тренировки", "music.note", Color(hex: 0xFF3B5C)) { WorkoutMusicView() }
                 link("Не отвлекаться", "hourglass", Color(hex: 0x8E7CFF)) { ScreenTimeLockView() }
+            } header: { Text("Тренировки") }
+
+            Section {
+                link("OXION OS — экосистема Apple", "sparkles.rectangle.stack.fill", Color.lime) { EcosystemView() }
                 link("Умные устройства", "dot.radiowaves.left.and.right", Color(hex: 0x3478F6)) { DevicePanelView() }
                 link("Game Center", "gamecontroller.fill", Color(hex: 0x0A84FF)) { GameCenterView() }
-                link("OXION OS — экосистема Apple", "sparkles.rectangle.stack.fill", Color.lime) { EcosystemView() }
-            }
+                link("ИИ-ассистенты (MCP)", "sparkles", Color(hex: 0x8E5CF7)) { McpSettingsView() }
+            } header: { Text("Устройства и подключения") }
+
             Section {
-                Toggle(isOn: $inAppBrowser) {
-                    HStack(spacing: 14) {
-                        OxRowIcon(icon: "safari.fill", tint: Color(hex: 0x3478F6))
-                        Text("Открывать ссылки в Oxion")
-                    }
-                }
-                .tint(Color.lime)
-                link("О OXION", "flame.fill", Color.lime) { AboutOxionView() }
                 link("Партнёры и клубы", "qrcode.viewfinder", Color(hex: 0xFF9F0A)) { PartnersHubView() }
-                link("Работа в Oxion", "briefcase.fill", Color(hex: 0x3FD6C9)) { WorkView() }
+                link("Работа в OXION", "briefcase.fill", Color(hex: 0x3FD6C9)) { WorkView() }
+                link("О OXION", "flame.fill", Color.lime) { AboutOxionView() }
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
                     HStack(spacing: 14) {
                         OxRowIcon(icon: "gearshape.fill", tint: Color(hex: 0x8E8E93))
-                        Text("Настройки Oxion в iPhone").foregroundStyle(.primary)
+                        Text("Настройки OXION в iPhone").foregroundStyle(.primary)
                     }
                 }
-            } footer: {
-                Text("Тактильный отклик, ленту при запуске и автозагрузку фото можно поменять в «Настройки» → Oxion.")
+            } header: { Text("Ещё") } footer: {
+                Text("Вибрация, звуки и лента теперь меняются прямо здесь. В «Настройках» iPhone остались те же переключатели — они синхронизированы.")
             }
         }
         .navigationTitle("Настройки")

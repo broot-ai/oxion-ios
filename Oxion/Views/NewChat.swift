@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import LocalAuthentication
 
 // «Написать сообщение» как в Telegram: поиск людей, создание группы, контакта по номеру и канала.
 
@@ -40,7 +41,7 @@ struct NewMessageSheet: View {
     @State private var loaded = false
     @AppStorage("ox.newchat.sort") private var sort = "seen"
 
-    enum Route: Hashable { case group, contact, channel }
+    enum Route: Hashable { case group, contact, channel, phoneBook }
 
     private var searching: Bool { !q.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -53,6 +54,7 @@ struct NewMessageSheet: View {
                             action("Создать группу", "person.2") { path.append(.group) }
                             action("Создать контакт", "person.badge.plus") { path.append(.contact) }
                             action("Создать канал", "megaphone") { path.append(.channel) }
+                            action("Найти друзей из контактов", "person.crop.circle.badge.plus") { path.append(.phoneBook) }
                         }
                         if sort == "name" {
                             ForEach(sections, id: \.0) { sec in
@@ -129,6 +131,11 @@ struct NewMessageSheet: View {
                     CreateContactView { c in Task { await openUser(c.id, c.name) } }
                 case .channel:
                     ChannelIntroView(contacts: contacts) { g in finish(g) }
+                case .phoneBook:
+                    ContactsSyncView { ref in
+                        dismiss()
+                        onOpen(ref)
+                    }
                 }
             }
         }
@@ -660,7 +667,13 @@ struct GroupInfoView: View {
                                     }
                                 }
                             }
-                        Text(g.title ?? "").font(.title2.bold()).multilineTextAlignment(.center)
+                        HStack(spacing: 6) {
+                            Text(g.title ?? "").font(.title2.bold()).multilineTextAlignment(.center)
+                            if g.verified == true { VerifiedBadge(size: 20) }
+                        }
+                        if g.blocked == true {
+                            Label("Заблокирован администрацией OXION", systemImage: "nosign").font(.caption.bold()).foregroundStyle(.red)
+                        }
                         Text(GroupText.count(g.membersCount ?? 0, channel: g.isChannel)).font(.subheadline).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -678,6 +691,22 @@ struct GroupInfoView: View {
                             Button { editing = true } label: { Label("Изменить", systemImage: "pencil") }
                         }
                     }
+                }
+                if g.isChannel && g.canEdit == true {
+                    Section {
+                        Toggle(isOn: Binding(get: { g.reactions != "off" }, set: { v in Task { await patch(["reactions": v ? "all" : "off"]) } })) {
+                            Label("Реакции подписчиков", systemImage: "face.smiling")
+                        }
+                        Toggle(isOn: Binding(get: { g.sign == true }, set: { v in Task { await patch(["sign": v]) } })) {
+                            Label("Подписывать посты", systemImage: "signature")
+                        }
+                        Toggle(isOn: Binding(get: { g.public == true }, set: { v in Task { await patch(["public": v]) } })) {
+                            Label("Публичный канал", systemImage: "globe")
+                        }
+                    } header: { Text("Управление каналом") } footer: {
+                        Text("Публичный канал находят в поиске. С подписью под постом видно, кто из админов его опубликовал. Просмотры постов видны всем.")
+                    }
+                    .tint(Color.lime)
                 }
                 if let ms = g.members, !ms.isEmpty {
                     Section(g.isChannel ? "Подписчики" : "Участники") {
@@ -701,10 +730,23 @@ struct GroupInfoView: View {
                                             Label(u.role == "admin" ? "Снять админа" : "Сделать админом", systemImage: "star")
                                         }
                                         .tint(.orange)
+                                        Button { Task { await transfer(u, g) } } label: {
+                                            Label("Передать права", systemImage: "crown")
+                                        }
+                                        .tint(.purple)
                                     }
                                 }
                             }
                         }
+                    }
+                }
+                if g.canDelete == true {
+                    Section {
+                        Button(role: .destructive) { Task { await deleteChat(g) } } label: {
+                            Label(g.isChannel ? "Удалить канал" : "Удалить группу", systemImage: "trash")
+                        }
+                    } footer: {
+                        Text("Удалятся все \(g.isChannel ? "посты" : "сообщения"), реакции и подписчики — восстановить нельзя. Подтверждение через \(OxAuth.biometryName).")
                     }
                 }
                 Section {
@@ -748,6 +790,37 @@ struct GroupInfoView: View {
     private func setAdmin(_ u: GMember, _ v: Bool) async {
         do { info = try await API.call("/chats/\(chatId)/members/\(u.id)", method: "PATCH", body: ["admin": v]); Haptic.success() }
         catch { OxAlert.error(error.localizedDescription) }
+    }
+    private func patch(_ body: [String: Any]) async {
+        do { info = try await API.call("/chats/\(chatId)/info", method: "PATCH", body: body); Haptic.tap(.soft) }
+        catch { OxAlert.error(error.localizedDescription) }
+    }
+    /// передать права владельца — только после Face ID
+    private func transfer(_ u: GMember, _ g: GroupInfo) async {
+        guard await OxAuth.confirm("Передать права владельца «\(g.title ?? "")»") else { return }
+        OxAlert.confirm(icon: "crown.fill", title: "Передать права \(u.name ?? "")?", message: "Вы станете админом. Вернуть права сможет только новый владелец.",
+                        action: "Передать", destructive: true) {
+            Task {
+                do {
+                    info = try await API.call("/chats/\(chatId)/members/\(u.id)", method: "PATCH", body: ["owner": true, "confirm": g.title ?? ""])
+                    Haptic.success()
+                } catch { OxAlert.error(error.localizedDescription) }
+            }
+        }
+    }
+    /// удалить канал или группу — Face ID, затем подтверждение
+    private func deleteChat(_ g: GroupInfo) async {
+        guard await OxAuth.confirm("Удалить \(g.isChannel ? "канал" : "группу") «\(g.title ?? "")»") else { return }
+        OxAlert.confirm(icon: "trash.fill", tint: .red, title: g.isChannel ? "Удалить канал навсегда?" : "Удалить группу навсегда?",
+                        message: "«\(g.title ?? "")» исчезнет у всех \(g.isChannel ? "подписчиков" : "участников").", action: "Удалить", destructive: true) {
+            Task {
+                do {
+                    let _: OK = try await API.call("/chats/\(chatId)/delete", method: "POST", body: ["confirm": g.title ?? ""])
+                    Haptic.success()
+                    onLeft()
+                } catch { OxAlert.error(error.localizedDescription) }
+            }
+        }
     }
     private func leave() async {
         do {
@@ -857,5 +930,42 @@ struct GroupEditSheet: View {
             }
             .onAppear { title = info.title ?? ""; about = info.about ?? ""; isPublic = info.public == true }
         }
+    }
+}
+
+
+// MARK: - Галочка канала и подтверждение Face ID
+
+/// Синяя галочка канала или группы, выданная администрацией OXION
+struct VerifiedBadge: View {
+    var size: CGFloat = 16
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: size, weight: .semibold))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, Color(hex: 0x2F9BFF))
+            .accessibilityLabel("Проверено OXION")
+    }
+}
+
+
+@MainActor
+enum OxAuth {
+    static var biometryName: String {
+        let c = LAContext()
+        _ = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        switch c.biometryType {
+        case .faceID: return "Face ID"
+        case .touchID: return "Touch ID"
+        case .opticID: return "Optic ID"
+        default: return "код-пароль"
+        }
+    }
+    /// Face ID / Touch ID / код-пароль iPhone. Без код-пароля на телефоне — просто подтверждение в приложении.
+    static func confirm(_ reason: String) async -> Bool {
+        let c = LAContext()
+        c.localizedCancelTitle = "Отмена"
+        guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return true }
+        return (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 }

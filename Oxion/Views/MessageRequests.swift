@@ -249,6 +249,8 @@ struct MessageSettingsView: View {
     @State private var counts = ReqCounts()
     @State private var limit = 3
     @State private var loaded = false
+    @State private var phoneFind = true
+    private struct PhoneFind: Decodable { let enabled: Bool }
 
     var body: some View {
         List {
@@ -282,6 +284,17 @@ struct MessageSettingsView: View {
                     }
                 }
             }
+            Section {
+                Toggle("Находить меня по номеру телефона", isOn: Binding(get: { phoneFind }, set: { v in
+                    phoneFind = v
+                    Task { let _: PhoneFind? = try? await API.call("/settings/phone-find", method: "POST", body: ["enabled": v]) }
+                }))
+                .tint(Color.lime)
+            } header: {
+                Text("Поиск по контактам").font(.headline).foregroundStyle(.primary).textCase(nil)
+            } footer: {
+                Text("Если выключить, вас не найдут ни через «Найти друзей из контактов», ни через «Создать контакт» по номеру. Работает, только если номер привязан в OXION.")
+            }
         }
         .navigationTitle("Сообщения")
         .navigationBarTitleDisplayMode(.inline)
@@ -290,6 +303,7 @@ struct MessageSettingsView: View {
             if let r: MsgSettings = try? await API.call("/settings/messages") {
                 policy = r.policy; counts = r.requests ?? counts; limit = r.limit ?? 3
             }
+            if let r: PhoneFind = try? await API.call("/settings/phone-find") { phoneFind = r.enabled }
             loaded = true
         }
     }

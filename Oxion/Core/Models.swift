@@ -402,6 +402,8 @@ struct Peer: Decodable {
     var members: Int? = nil
     /// официальная отметка OXION
     var official: OxOfficial? = nil
+    /// галочка канала или группы от администрации OXION
+    var verified: Bool? = nil
 }
 
 struct ChatItem: Decodable, Identifiable {
@@ -439,6 +441,8 @@ struct Message: Decodable, Identifiable {
     let card: JSONValue?
     var forward: MsgForward? = nil
     var fromId: Int? = nil
+    /// просмотры поста в канале
+    var views: Int? = nil
 }
 
 /// «Переслано от …»: автор оригинала
@@ -482,6 +486,13 @@ struct GroupInfo: Decodable, Identifiable {
     let canPost: Bool?
     let canEdit: Bool?
     let members: [GMember]?
+    var verified: Bool? = nil
+    var blocked: Bool? = nil
+    /// "all" — подписчики ставят реакции, "off" — выключены
+    var reactions: String? = nil
+    /// подпись автора под постами канала
+    var sign: Bool? = nil
+    var canDelete: Bool? = nil
     var isChannel: Bool { kind == "channel" }
 }
 

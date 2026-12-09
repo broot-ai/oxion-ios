@@ -32,6 +32,10 @@ private struct DemoShotView: View {
                 case "settings": NavigationStack { CardPassSettingsView() }
                 case "gate": PassGateView(demo: Self.verify(ok: true))
                 case "gate_bad": PassGateView(demo: Self.verify(ok: false))
+                case "empty_chats": NavigationStack { EmptyChatsView {}.navigationTitle("Чаты").navigationBarTitleDisplayMode(.inline) }
+                case "contacts": NavigationStack { ContactsSyncView() }
+                case "settings_hub": NavigationStack { AppSettingsHubView() }
+                case "notice": VStack { AppNoticeBanner(notice: AppNotice(id: 1, text: "Технические работы сегодня в 23:00 — до 15 минут", tint: "blue", link: nil)) {}; Spacer() }.padding()
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()

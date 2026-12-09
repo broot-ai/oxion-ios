@@ -304,6 +304,8 @@ struct ChatAttachSheet: View {
                             .foregroundStyle(tab == t ? Color.lime : .secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
+                            // вся ячейка нажимается, а не только значок и подпись
+                            .contentShape(.capsule)
                             .background {
                                 if tab == t {
                                     Capsule().fill(.primary.opacity(0.1)).matchedGeometryEffect(id: "tab", in: ns)
@@ -320,6 +322,7 @@ struct ChatAttachSheet: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
+                        .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
                 }

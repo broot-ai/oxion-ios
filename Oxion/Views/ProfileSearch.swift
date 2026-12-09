@@ -142,6 +142,9 @@ struct OxBottomSearchBar: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 50)
+        // нажатие в любом месте капсулы (а не только по тексту) открывает поиск
+        .contentShape(.capsule)
+        .onTapGesture { if !focused.wrappedValue { focused.wrappedValue = true } }
         .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)

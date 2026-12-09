@@ -1247,6 +1247,20 @@ struct PlatformView: View {
                         }
                         .controlSize(.regular).lineLimit(1).minimumScaleFactor(0.75)
                     }
+                    NavigationLink { AdminControlView() } label: {
+                        HStack {
+                            IconBubble(icon: "slider.horizontal.3", size: 38)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Центр управления").font(.headline)
+                                Text("Пользователи, каналы и галочки, объявления, журнал").font(.caption).foregroundStyle(Color.oxHint)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.oxHint)
+                        }
+                        .padding(14)
+                        .oxCardBG(18)
+                    }
+                    .buttonStyle(.plain)
                     NavigationLink { QRAdminView() } label: {
                         HStack {
                             IconBubble(icon: "qrcode", size: 38)

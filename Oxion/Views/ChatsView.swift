@@ -139,6 +139,7 @@ struct ChatsView: View {
     @State private var protectAll = false
     @State private var newChat = false
     @State private var stories = StoriesStore.shared
+    @State private var notices = AppNoticeStore.shared
 
     enum ChatRoute: Hashable { case chat(ChatRef), archive, ai, requests }
 
@@ -156,6 +157,13 @@ struct ChatsView: View {
                         Task { await store.load() }
                     }
                     .listRowBackground(Color.clear)
+                }
+                if let n = notices.notice, query.isEmpty && !editing {
+                    AppNoticeBanner(notice: n) { notices.close() }
+                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
                 }
                 if query.isEmpty && !editing {
                     StoriesHeaderRow()
@@ -217,10 +225,9 @@ struct ChatsView: View {
                      onContinue: { UserDefaults.standard.set(true, forKey: SensitiveGuard.enabledKey) },
                      onLater: { UserDefaults.standard.set(false, forKey: SensitiveGuard.enabledKey) })
             .overlay {
-                if store.loaded && store.items.isEmpty && store.errorText == nil {
-                    ContentUnavailableView("Сообщений пока нет",
-                                           systemImage: "bubble.left.and.bubble.right",
-                                           description: Text("Напишите тренеру из его карточки — переписка появится здесь"))
+                if store.loaded && store.items.isEmpty && store.errorText == nil && query.isEmpty {
+                    // пусто, как в Telegram: живой цыплёнок и большая кнопка «Новое сообщение»
+                    EmptyChatsView { newChat = true }
                 } else if !store.loaded {
                     ProgressView()
                 }
@@ -288,6 +295,7 @@ struct ChatsView: View {
             .onOxionRefresh { async let a: () = store.load(); async let b: () = stories.load(); _ = await (a, b) }
             .task {
                 Task { await stories.load() }
+                Task { await notices.load() }
                 await store.load()
                 if let r: ProtectAll = try? await API.call("/chats/protect-all") { protectAll = r.enabled }
             }
@@ -445,6 +453,7 @@ struct ChatRow: View {
                     Text(c.peer.name ?? "Пользователь")
                         .font(.headline)
                         .lineLimit(1)
+                    if c.peer.verified == true { VerifiedBadge(size: 15) }
                     if c.peer.trainer == true {
                         Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Color.limeInk)
                     }
@@ -872,6 +881,7 @@ struct ChatView: View {
                                 OxionSealButton(official: o, userId: p.id, name: p.name ?? "", photo: p.photo, size: 16, animated: false)
                             }
                             Text(peer?.name ?? title).font(.headline).lineLimit(1)
+                            if peer?.verified == true || group?.verified == true { VerifiedBadge(size: 14) }
                             if peer?.trainer == true {
                                 Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(Color.limeInk)
                             }
@@ -1061,6 +1071,11 @@ struct ChatView: View {
         .onChange(of: rec.active) { _, a in if a { focused = false } }
     }
 
+    /// одинаковы ли два значения (без Equatable): сравниваем их описание
+    private static func same<T>(_ a: T?, _ b: T?) -> Bool {
+        String(describing: a) == String(describing: b)
+    }
+
     private func load(initial: Bool) async {
         let after = initial ? 0 : (messages.last?.id ?? 0)
         var q: [String: String] = [:]
@@ -1068,11 +1083,13 @@ struct ChatView: View {
         if after > 0 && since > 0 { q["since"] = String(Int(since)) }
         do {
             let r: ChatDetail = try await API.call("/chats/\(chatId)", query: q)
-            peer = r.peer
-            if let g = r.group { group = g }
-            for s in r.senders ?? [] { senders[s.id] = s }
-            if let p = r.protect { protect = p }
-            peerReadId = r.peerReadId ?? peerReadId
+            // каждые 3 секунды приходят те же данные: меняем состояние только если что-то правда изменилось,
+            // иначе весь чат перерисовывается и «дёргается»
+            if !Self.same(peer, r.peer) { peer = r.peer }
+            if let g = r.group, !Self.same(group, g) { group = g }
+            for s in r.senders ?? [] where !Self.same(senders[s.id], s) { senders[s.id] = s }
+            if let p = r.protect, !Self.same(protect, p) { protect = p }
+            if let pr = r.peerReadId, pr != peerReadId { peerReadId = pr }
             if r.request != request { withAnimation(.snappy) { request = r.request } }
             if let n = r.serverNow { since = n - 2000 }
             if after == 0 {
@@ -1093,8 +1110,8 @@ struct ChatView: View {
                 if fresh.contains(where: { !$0.mine }) { OxSound.play(.received) }
                 ChatAutoSave.handle(fresh, trainerChat: r.peer.trainer == true)
             }
-            loaded = true
-            errorText = nil
+            if !loaded { loaded = true }
+            if errorText != nil { errorText = nil }
             // отмечаем прочитанным только когда пришло новое — а не каждые 3 секунды
             if let last = messages.last?.id, last != lastReadSent {
                 lastReadSent = last
@@ -1161,14 +1178,15 @@ struct ChatView: View {
     @ViewBuilder
     private func bubbleRow(_ m: Message, tails: Set<Int>) -> some View {
                 Bubble(m: m, read: m.mine && m.id <= peerReadId, tail: tails.contains(m.id),
-                       sender: group?.kind == "group" && !m.mine ? m.fromId.flatMap { senders[$0] } : nil,
+                       sender: (group?.kind == "group" && !m.mine) || (group?.kind == "channel" && group?.sign == true) ? m.fromId.flatMap { senders[$0] } : nil,
                        dragProvider: {
                            // iOS вызывает это уже при долгом нажатии (вместе с меню) — панель пока не показываем
                            fwdPending = (!shielded && m.deleted != true) ? m.id : nil
                            return NSItemProvider(object: "oxion-msg:\(m.id)" as NSString)
                        },
                        menu: { AnyView(messageMenu(m)) },
-                       groupMode: group?.kind == "group") { action in
+                       groupMode: group?.kind == "group",
+                       onReact: group?.reactions == "off" ? nil : { e in Task { await react(m, e) } }) { action in
                     switch action {
                     case .product(let id): productBox = AppModel.IdBox(id: id)
                     case .call(let video): CallManager.shared.call(chatId: chatId, name: peer?.name ?? title, photo: peer?.photo, peerId: peer?.id, video: video)
@@ -1191,9 +1209,11 @@ struct ChatView: View {
     /// меню сообщения по долгому нажатию
     @ViewBuilder
     private func messageMenu(_ m: Message) -> some View {
-                        Section {
-                            ForEach(Kinds.reactions, id: \.self) { e in
-                                Button(e) { Task { await react(m, e) } }
+                        if group?.reactions != "off" {
+                            Section {
+                                ForEach(Kinds.reactions, id: \.self) { e in
+                                    Button(e) { Task { await react(m, e) } }
+                                }
                             }
                         }
                         Button {
@@ -1372,6 +1392,8 @@ struct Bubble: View {
     /// меню по долгому нажатию — превью повторяет форму пузыря
     var menu: (() -> AnyView)? = nil
     var groupMode = false
+    /// нажатие на реакцию под сообщением — поставить такую же или снять свою (как в Telegram)
+    var onReact: ((String) -> Void)? = nil
     var onAction: (InlineBtn.Action) -> Void = { _ in }
     var style = BubbleStyle()
 
@@ -1455,11 +1477,20 @@ struct Bubble: View {
                 if let rs = m.reactions, !rs.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(rs, id: \.self) { r in
-                            Text("\(r.emoji) \(r.n)")
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(r.mine == true ? Color.lime.opacity(0.3) : Color.black.opacity(0.35), in: Capsule())
+                            Button {
+                                Haptic.tap(.soft)
+                                onReact?(r.emoji)
+                            } label: {
+                                Text("\(r.emoji) \(r.n)")
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(r.mine == true ? Color.lime.opacity(0.3) : Color.black.opacity(0.35), in: Capsule())
+                                    .contentShape(.capsule)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(onReact == nil)
+                            .accessibilityLabel("Реакция \(r.emoji), \(r.n)")
                         }
                     }
                 }
@@ -1588,6 +1619,10 @@ struct Bubble: View {
 
     private func meta(on photo: Bool) -> some View {
         HStack(spacing: 3) {
+            if let v = m.views {
+                Image(systemName: "eye").font(.system(size: 9, weight: .semibold))
+                Text(v >= 1000 ? String(format: "%.1fK", Double(v) / 1000) : "\(v)")
+            }
             if m.edited == true { Text("изм.") }
             Text(ChatTime.time(m.at))
             if m.mine {
