@@ -12,12 +12,73 @@ extension Notification.Name {
     static let oxionRefreshFeed = Notification.Name("oxionRefreshFeed")
 }
 
-// MARK: - Ссылка на ветку: …/t/123 (открывается в приложении, в мессенджерах — с превью)
+// MARK: - Ссылки «Поделиться»: длинные и неугадываемые
+// Сервер выдаёт …/post/Dgr6xGYh2MN/?k=bWh2azNrNWFmMnV1 — по номеру такую не подобрать.
+
+@MainActor
+enum ShareLinks {
+    private static var cache: [String: URL] = [:]
+    private struct R: Decodable { let url: String }
+    private struct Resolved: Decodable { let route: String }
+
+    /// kind: post, profile, trainer, club, invite
+    static func get(_ kind: String, _ id: Int? = nil) async -> URL? {
+        let key = "\(kind):\(id ?? 0)"
+        if let u = cache[key] { return u }
+        var q = ["kind": kind]
+        if let id { q["id"] = String(id) }
+        do {
+            let r: R = try await API.call("/share/link", query: q)
+            guard let u = URL(string: r.url) else { return nil }
+            cache[key] = u
+            return u
+        } catch {
+            OxAlert.error(error.localizedDescription)
+            return nil
+        }
+    }
+
+    /// наша длинная ссылка? (…/post|profile|trainer|club|invite/<11 символов>/?k=…)
+    nonisolated static func isShare(_ url: URL) -> Bool {
+        guard let h = url.host?.lowercased(), h == AppSettings.serverURL.host?.lowercased() else { return false }
+        let p = url.pathComponents.filter { $0 != "/" }
+        return p.count == 2 && ["post", "profile", "trainer", "club", "invite"].contains(p[0]) && p[1].count == 11
+    }
+
+    /// открыть длинную ссылку внутри приложения; неверная — «Такой ссылки нет»
+    static func open(_ url: URL, model: AppModel) async {
+        do {
+            let r: Resolved = try await API.call("/share/resolve", query: ["u": url.absoluteString])
+            model.handle(route: r.route)
+        } catch {
+            OxAlert.show(icon: "link.badge.plus", title: "Такой ссылки нет", message: "Ссылка неверная, устарела или то, на что она вела, удалили")
+        }
+    }
+}
+
+/// «Поделиться» с длинной ссылкой: ссылка запрашивается у сервера, пока кнопка на экране
+struct ShareURLButton<L: View>: View {
+    let kind: String
+    var id: Int? = nil
+    var message: String? = nil
+    @ViewBuilder var label: () -> L
+    @State private var url: URL?
+
+    var body: some View {
+        Group {
+            if let url {
+                if let message { ShareLink(item: url, message: Text(message)) { label() } }
+                else { ShareLink(item: url) { label() } }
+            } else {
+                Button { } label: { label() }.disabled(true)
+            }
+        }
+        .task(id: "\(kind)\(id ?? 0)") { url = await ShareLinks.get(kind, id) }
+    }
+}
 
 enum PostLink {
-    static func url(_ id: Int) -> URL {
-        URL(string: AppSettings.serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/t/\(id)")!
-    }
+    static func get(_ id: Int) async -> URL? { await ShareLinks.get("post", id) }
 }
 
 // MARK: - Тренировка из поста: состав и «Сохранить себе»

@@ -101,7 +101,7 @@ struct UserProfileView: View {
                             }
                         } label: { Label(u.blocked == true ? "Разблокировать" : "Заблокировать", systemImage: "hand.raised") }
                         Button(role: .destructive) { ReportFlow.present(.user, id: u.id, name: u.name) } label: { Label("Пожаловаться", systemImage: "exclamationmark.bubble") }
-                        ShareLink(item: (u.username.map { ProfileLink.string($0) } ?? AppSettings.serverURL.absoluteString + "/#u/\(u.id)")) { Label("Поделиться профилем", systemImage: "square.and.arrow.up") }
+                        ShareURLButton(kind: "profile", id: u.id) { Label("Поделиться профилем", systemImage: "square.and.arrow.up") }
                     } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Ещё") }
                     .accessibilityLabel("Ещё")
                 }
@@ -138,14 +138,17 @@ struct UserProfileView: View {
                     if let un = u.username {
                         Menu {
                             Button {
-                                UIPasteboard.general.string = ProfileLink.string(un)
-                                Haptic.success()
+                                Task {
+                                    guard let link = await ShareLinks.get("profile", u.id) else { return }
+                                    UIPasteboard.general.url = link
+                                    Haptic.success()
+                                }
                             } label: { Label("Скопировать ссылку", systemImage: "link") }
                             Button {
                                 UIPasteboard.general.string = "@" + un
                                 Haptic.success()
                             } label: { Label("Скопировать имя", systemImage: "at") }
-                            ShareLink(item: ProfileLink.url(un)) { Label("Поделиться", systemImage: "square.and.arrow.up") }
+                            ShareURLButton(kind: "profile", id: u.id) { Label("Поделиться", systemImage: "square.and.arrow.up") }
                         } label: {
                             Text("@" + un).font(.subheadline.weight(.medium)).foregroundStyle(Color.limeInk)
                         }
@@ -186,7 +189,7 @@ struct UserProfileView: View {
                         Label("Моя визитка", systemImage: "qrcode").frame(maxWidth: .infinity).padding(.vertical, 4)
                     }
                     .buttonStyle(.glass)
-                    ShareLink(item: (u.username.map { ProfileLink.string($0) } ?? AppSettings.serverURL.absoluteString + "/#u/\(u.id)")) {
+                    ShareURLButton(kind: "profile", id: u.id) {
                         Label("Поделиться", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity).padding(.vertical, 4)
                     }
                     .buttonStyle(.glass)

@@ -291,6 +291,10 @@ final class AppModel {
             if parts.count > 1, let id = Int(parts[1]), id > 0 { openTrainerId = id }
         case "post" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
+        case "share" where parts.count > 1:
+            if let s = parts[1].removingPercentEncoding, let u = URL(string: s) {
+                Task { await ShareLinks.open(u, model: self) }
+            }
         case "qr" where parts.count > 1:
             QRRoutes.open(parts[1], model: self)
         case "nfc":

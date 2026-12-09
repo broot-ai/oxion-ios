@@ -260,18 +260,12 @@ struct MyCardSheet: View {
         return n.uppercased()
     }
 
-    private func link(_ param: String, start: Bool = false) -> String {
+    // длинная неугадываемая ссылка от сервера (…/profile/Xy7…/?k=…), а не t.me/…?startapp=u123
+    @State private var current = ""
+    private var shareKind: (String, Int?) {
         let id = model.me?.id ?? 0
-        if let b = model.meta?.botUsername, !b.isEmpty {
-            return "https://t.me/\(b.replacingOccurrences(of: "@", with: ""))?\(start ? "start" : "startapp")=\(param)"
-        }
-        return AppSettings.serverURL.absoluteString + "/#" + (param.hasPrefix("t") ? "trainer/\(id)" : param.hasPrefix("coach") ? "coachjoin/\(id)" : "u/\(id)")
-    }
-
-    private var current: String {
-        let id = model.me?.id ?? 0
-        if tab == .invite { return link("coach\(id)", start: true) }
-        return isTrainer ? link("t\(id)") : link("u\(id)")
+        if tab == .invite { return ("invite", nil) }
+        return isTrainer ? ("trainer", id) : ("profile", id)
     }
 
     var body: some View {
@@ -388,10 +382,18 @@ struct MyCardSheet: View {
 
     private func card(_ t: CGSize) -> some View {
         VStack(spacing: 14) {
-            RoundQR(text: current, color: theme.ink)
+            Group {
+                if current.isEmpty { ProgressView().tint(theme.ink) }
+                else { RoundQR(text: current, color: theme.ink) }
+            }
                 .frame(width: 210, height: 210)
                 .id(current)
                 .transition(.blurReplace)
+                .task(id: "\(tab.rawValue)\(isTrainer)") {
+                    let k = shareKind
+                    let u = await ShareLinks.get(k.0, k.1)?.absoluteString ?? ""
+                    withAnimation { current = u }
+                }
             Text("@" + handle)
                 .font(.system(size: 22, weight: .heavy, design: .rounded))
                 .foregroundStyle(theme.ink)

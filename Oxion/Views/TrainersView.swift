@@ -720,9 +720,8 @@ struct TrainerDetailView: View {
             }
             if let t {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: URL(string: "/#trainer/\(t.userId)", relativeTo: AppSettings.serverURL)?.absoluteURL ?? AppSettings.serverURL,
-                              subject: Text(t.name ?? "Тренер"),
-                              message: Text("Тренер в Oxion: \(t.name ?? "")")) {
+                    ShareURLButton(kind: "trainer", id: t.userId,
+                              message: "Тренер в Oxion: \(t.name ?? "")") {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }

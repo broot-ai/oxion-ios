@@ -180,9 +180,12 @@ struct OfficialSheet: View {
             .tint(Color.lime)
             .foregroundStyle(Color.onLime)
             Button {
-                UIPasteboard.general.string = username.map { ProfileLink.string($0) } ?? AppSettings.serverURL.absoluteString + "/#u/\(userId)"
-                Haptic.success()
-                dismiss()
+                Task {
+                    guard let u = await ShareLinks.get("profile", userId) else { return }
+                    UIPasteboard.general.url = u
+                    Haptic.success()
+                    dismiss()
+                }
             } label: {
                 Text("Копировать ссылку на профиль").font(.subheadline.weight(.semibold)).foregroundStyle(Color.limeInk)
             }

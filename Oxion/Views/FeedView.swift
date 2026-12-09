@@ -341,6 +341,7 @@ struct ThreadPost: View {
     @State private var heart = false
     @State private var showWorkout = false
     @State private var sendToChats = false
+    @State private var shareURL: URL?
 
     var body: some View {
         let p = post
@@ -507,10 +508,12 @@ struct ThreadPost: View {
                 actionLabel("arrow.2.squarepath", (p.reposts ?? 0) + (p.quotes ?? 0), tint: p.reposted == true ? Color.lime : Color.oxHint)
             }
             // самолётик — отправить в чаты Oxion (поделиться наружу — в меню «…»)
-            actionButton("paperplane", 0, tint: Color.oxHint) { sendToChats = true }
+            actionButton("paperplane", 0, tint: Color.oxHint) {
+                Task { if let u = await PostLink.get(p.id) { shareURL = u; sendToChats = true } }
+            }
             Spacer()
         }
-        .sheet(isPresented: $sendToChats) { ShareToChatsSheet(url: PostLink.url(p.id), chatsOnly: true) }
+        .sheet(isPresented: $sendToChats) { if let u = shareURL { ShareToChatsSheet(url: u, chatsOnly: true) } }
         .padding(.leading, -8)
         .padding(.top, 2)
     }
@@ -587,20 +590,24 @@ struct PostMenu: View {
     @State private var translate = false
     @State private var shareChats = false
     @State private var shareOut = false
+    @State private var link: URL?
 
     var body: some View {
         Menu {
             Section {
-                Button { shareChats = true } label: { Label("Отправить в чат Oxion", systemImage: "paperplane") }
+                Button { Task { if let u = await PostLink.get(post.id) { link = u; shareChats = true } } } label: { Label("Отправить в чат Oxion", systemImage: "paperplane") }
                 Button {
                     // поделиться веткой в истории: карточка ветки + кнопка «Посмотреть ветку»
                     Task { StoriesStore.shared.shareDraft = await StoryPreset.share(post) }
                 } label: { Label("Поделиться в истории", systemImage: "plus.circle.dashed") }
-                Button { shareOut = true } label: { Label("Поделиться ссылкой…", systemImage: "square.and.arrow.up") }
+                Button { Task { if let u = await PostLink.get(post.id) { link = u; shareOut = true } } } label: { Label("Поделиться ссылкой…", systemImage: "square.and.arrow.up") }
                 Button {
-                    UIPasteboard.general.url = PostLink.url(post.id)
-                    Haptic.success()
-                    OxAlert.show(icon: "link", title: "Ссылка скопирована")
+                    Task {
+                        guard let u = await PostLink.get(post.id) else { return }
+                        UIPasteboard.general.url = u
+                        Haptic.success()
+                        OxAlert.show(icon: "link", title: "Ссылка скопирована")
+                    }
                 } label: { Label("Копировать ссылку", systemImage: "link") }
             }
             Section {
@@ -697,8 +704,8 @@ struct PostMenu: View {
                 .contentShape(Rectangle())
         }
         .translationPresentation(isPresented: $translate, text: RichText.plain(post.text ?? ""))
-        .sheet(isPresented: $shareChats) { ShareToChatsSheet(url: PostLink.url(post.id), chatsOnly: true) }
-        .sheet(isPresented: $shareOut) { ActivitySheet(items: [PostLink.url(post.id)]).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $shareChats) { if let link { ShareToChatsSheet(url: link, chatsOnly: true) } }
+        .sheet(isPresented: $shareOut) { if let link { ActivitySheet(items: [link]).presentationDetents([.medium, .large]) } }
     }
 
     private func replyToButton(_ key: String, _ title: String) -> some View {
@@ -785,7 +792,6 @@ enum FeedTime {
         return "\(n)"
     }
 
-    static func link(_ id: Int) -> String { PostLink.url(id).absoluteString }
 }
 
 // MARK: - Вложения поста

@@ -47,10 +47,6 @@ struct Club: Decodable, Identifiable {
     let recent: [ClubPerson]?
 
     var isMember: Bool { role != nil }
-    var url: URL {
-        URL(string: AppSettings.serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/g/" + code)!
-    }
-    var qrURL: URL { URL(string: url.absoluteString + "?src=qr")! }
     var icon: String { PartnerKind(rawValue: kind)?.icon ?? "building.2.fill" }
     var tint: Color { PartnerKind(rawValue: kind)?.tint ?? .lime }
 }
@@ -191,7 +187,7 @@ struct PartnersHubView: View {
                                 Text(RU.plural(ref.joined ?? 0, "пришёл", "пришли", "пришли")).font(.caption2).foregroundStyle(.secondary)
                             }
                         }
-                        ShareLink(item: refURL(ref.code), message: Text("Тренируйся со мной в OXION")) {
+                        ShareURLButton(kind: "invite", message: "Тренируйся со мной в OXION") {
                             Label("Поделиться ссылкой", systemImage: "square.and.arrow.up")
                                 .frame(maxWidth: .infinity)
                         }
@@ -254,9 +250,6 @@ struct PartnersHubView: View {
         }
     }
 
-    private func refURL(_ code: String) -> URL {
-        URL(string: AppSettings.serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/r/" + code)!
-    }
 
     private func load() {
         Task {
@@ -462,7 +455,7 @@ struct ClubView: View {
                     }
                 }
             }
-            ShareLink(item: c.url) { Label("Ссылка на клуб", systemImage: "link") }
+            ShareURLButton(kind: "club", id: c.id) { Label("Ссылка на клуб", systemImage: "link") }
             Button { editing = true } label: { Label("Изменить информацию", systemImage: "pencil") }
             Button { gate = PassGateItem(code: nil, clubId: c.id) } label: {
                 Label("Проверка пропусков на входе", systemImage: "person.badge.shield.checkmark.fill")
@@ -890,6 +883,7 @@ struct ClubPosterView: View {
     }
     @State private var style: Style = .dark
     @State private var rendered: UIImage?
+    @State private var posterLink = ""
 
     var body: some View {
         NavigationStack {
@@ -903,8 +897,9 @@ struct ClubPosterView: View {
                 GeometryReader { g in
                     let s = posterSize
                     let k = min(g.size.width / s.width, g.size.height / s.height)
-                    ClubPoster(club: club, style: style)
+                    ClubPoster(club: club, style: style, link: posterLink)
                         .frame(width: s.width, height: s.height)
+                        .task { if posterLink.isEmpty { posterLink = await ShareLinks.get("club", club.id)?.absoluteString ?? "" } }
                         .scaleEffect(k)
                         .frame(width: g.size.width, height: g.size.height)
                         .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
@@ -941,7 +936,7 @@ struct ClubPosterView: View {
     private var posterSize: CGSize { style == .sticker ? CGSize(width: 400, height: 400) : CGSize(width: 595, height: 842) }
 
     @MainActor private func render() -> UIImage? {
-        let r = ImageRenderer(content: ClubPoster(club: club, style: style).frame(width: posterSize.width, height: posterSize.height))
+        let r = ImageRenderer(content: ClubPoster(club: club, style: style, link: posterLink).frame(width: posterSize.width, height: posterSize.height))
         r.scale = 4
         return r.uiImage
     }
@@ -971,6 +966,8 @@ struct ClubPoster: View {
     let club: Club
     let style: ClubPosterView.Style
 
+    /// длинная ссылка на клуб — её же кодируем в QR постера
+    var link: String = ""
     private var dark: Bool { style == .dark }
     private var fg: Color { dark ? .white : Color(hex: 0x0F1012) }
     private var bg: Color { dark ? Color(hex: 0x0F1012) : .white }
@@ -982,7 +979,7 @@ struct ClubPoster: View {
 
     private var qr: some View {
         ZStack {
-            RoundQR(text: club.qrURL.absoluteString, color: Color(hex: 0x0F1012))
+            RoundQR(text: link.isEmpty ? " " : link, color: Color(hex: 0x0F1012))
                 .padding(18)
             Image(systemName: "flame.fill")
                 .font(.system(size: 30, weight: .bold))
@@ -1055,7 +1052,7 @@ struct ClubPoster: View {
                     .padding(.top, 18)
             }
             Spacer(minLength: 20)
-            Text("Код клуба: \(club.code)  ·  \(club.url.host ?? "")/g/\(club.code)")
+            Text("Код клуба: \(club.code)  ·  \(AppSettings.serverURL.host ?? "")")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(fg.opacity(0.55))
         }

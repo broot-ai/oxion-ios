@@ -336,10 +336,13 @@ enum ProfileLink {
         guard scheme == "http" || scheme == "https",
               let h = url.host?.lowercased(), h == AppSettings.serverURL.host?.lowercased() else { return nil }
         let p = url.pathComponents.filter { $0 != "/" }
+        // длинная ссылка «Поделиться»: куда она ведёт, знает только сервер
+        if ShareLinks.isShare(url) {
+            return "share/" + (url.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+        }
         if p.count == 1, p[0].hasPrefix("@"), p[0].count > 1 { return "u/" + p[0].dropFirst() }
         if p.count == 2, p[0] == "u" { return "u/" + p[1] }
-        // ссылка на ветку: …/t/123 и старая …/#post/123
-        if p.count == 2, p[0] == "t", Int(p[1]) != nil { return "post/" + p[1] }
+        // короткие …/t/123 больше не открываем — их можно было подобрать
         if let f = url.fragment, f.hasPrefix("post/"), Int(f.dropFirst(5)) != nil { return f }
         // клуб (QR на ресепшене) и приглашение: …/g/КОД?src=qr, …/r/КОД
         if p.count == 2, p[0] == "g" {
