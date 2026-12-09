@@ -388,6 +388,7 @@ struct ThreadPost: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         } else {
                             RichPostText(text: t, font: big ? .title3 : .body, uiStyle: big ? .title3 : .body, onTap: { onOpen?() })
+                                .modifier(DustReveal(key: p.id))
                         }
                     }
                     if AppSettings.autoloadPhotos, let photos = p.photos, !photos.isEmpty {
@@ -800,7 +801,7 @@ struct PhotoStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(urls, id: \.self) { u in
-                        SpoilerMedia(on: spoiler) { RemoteImage(url: u, fit: true) }
+                        SpoilerMedia(on: spoiler) { RemoteImage(url: u, fit: true, grain: true) }
                             .frame(width: 280 * min(3, max(0.42, PhotoAspect.get(u) ?? 0.8)), height: 280)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
@@ -978,7 +979,7 @@ struct SinglePhoto: View {
         // фото целиком, в своих пропорциях: от панорамы 4:1 до вертикального скриншота
         let shown = min(4, max(0.42, r))
         SpoilerMedia(on: spoiler) {
-            RemoteImage(url: url, fit: true, onSize: { s in
+            RemoteImage(url: url, fit: true, grain: true, onSize: { s in
                 let v = s.width / s.height
                 if ratio == nil || abs((ratio ?? 0) - v) > 0.01 {
                     withAnimation(.easeOut(duration: 0.2)) { ratio = v }

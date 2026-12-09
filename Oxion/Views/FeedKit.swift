@@ -287,13 +287,14 @@ struct GhostBubble: View {
 struct GhostBubbleShape: Shape {
     func path(in r: CGRect) -> Path {
         let rad = min(26, r.height / 2)
-        var p = Path(roundedRect: r, cornerRadius: rad, style: .continuous)
-        // хвостик
+        let body = Path(roundedRect: r, cornerRadius: rad, style: .continuous)
+        // хвостик к аватарке: замкнутая фигура, которая начинается внутри пузыря
         var t = Path()
-        t.move(to: CGPoint(x: r.minX + 14, y: r.minY + 2))
-        t.addQuadCurve(to: CGPoint(x: r.minX - 2, y: r.minY - 8), control: CGPoint(x: r.minX + 2, y: r.minY - 1))
-        t.addQuadCurve(to: CGPoint(x: r.minX + 26, y: r.minY), control: CGPoint(x: r.minX + 10, y: r.minY - 6))
-        p.addPath(t)
-        return p
+        t.move(to: CGPoint(x: r.minX + 10, y: r.minY + 14))
+        t.addQuadCurve(to: CGPoint(x: r.minX - 6, y: r.minY - 9), control: CGPoint(x: r.minX - 2, y: r.minY + 4))
+        t.addQuadCurve(to: CGPoint(x: r.minX + 30, y: r.minY + 8), control: CGPoint(x: r.minX + 12, y: r.minY - 4))
+        t.closeSubpath()
+        // объединяем в один контур — пунктир идёт по внешнему краю, без линий поперёк пузыря
+        return body.union(t)
     }
 }

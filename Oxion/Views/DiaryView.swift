@@ -215,13 +215,16 @@ struct DiaryView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal, 16)
             }
-            .scrollClipDisabled()
+            // карусель — от края до края карточки, но не дальше её скруглённой рамки
+            .padding(.horizontal, -16)
             Text("Нажмите на группу — откроется новая тренировка с ней")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .clipShape(.rect(cornerRadius: 24))
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
 

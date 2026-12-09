@@ -88,15 +88,112 @@ struct RemoteImage: View {
     var icon: String = "photo"
     /// true — показать фото целиком (товары), false — заполнить и обрезать края
     var fit: Bool = false
+    /// заглушка-«зерно», как в Threads: пока фото грузится, видно мерцающий шум
+    var grain: Bool = false
     var onSize: ((CGSize) -> Void)? = nil
 
     var body: some View {
         OxRemoteImage(url: url, gated: true, fit: fit, onSize: onSize) {
-            ZStack {
-                Rectangle().fill(Color.primary.opacity(0.06))
-                Image(systemName: icon)
-                    .font(.title)
-                    .foregroundStyle(Color.lime.opacity(0.7))
+            if grain {
+                GrainPlaceholder()
+            } else {
+                ZStack {
+                    Rectangle().fill(Color.primary.opacity(0.06))
+                    Image(systemName: icon)
+                        .font(.title)
+                        .foregroundStyle(Color.lime.opacity(0.7))
+                }
+            }
+        }
+    }
+}
+
+/// Мягкая серая заглушка с мерцающим зерном
+struct GrainPlaceholder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 10, paused: reduceMotion)) { ctx in
+            Canvas { g, size in
+                g.fill(Path(CGRect(origin: .zero, size: size)),
+                       with: .linearGradient(Gradient(colors: [Color(white: 0.55, opacity: 0.22), Color(white: 0.4, opacity: 0.16)]),
+                                             startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+                // зерно: точки меняются 10 раз в секунду — получается живой «снег»
+                var rng = SplitMix(seed: UInt64(ctx.date.timeIntervalSinceReferenceDate * 10))
+                let n = Int(size.width * size.height / 260)
+                for _ in 0..<min(n, 1400) {
+                    let x = Double(rng.next() % 10_000) / 10_000 * size.width
+                    let y = Double(rng.next() % 10_000) / 10_000 * size.height
+                    let a = Double(rng.next() % 100) / 100 * 0.55
+                    g.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.2, height: 1.2)), with: .color(.white.opacity(a)))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Простой предсказуемый генератор случайных чисел (без аллокаций)
+struct SplitMix {
+    var state: UInt64
+    init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+/// Текст поста «проявляется» из пыли при первом показе, как в Threads (один раз за запуск на пост)
+struct DustReveal: ViewModifier {
+    let key: Int
+    @MainActor static var seen = Set<Int>()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var p: CGFloat
+
+    init(key: Int) {
+        self.key = key
+        _p = State(initialValue: MainActor.assumeIsolated { DustReveal.seen.contains(key) } ? 1 : 0)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(reduceMotion ? 1 : 0.1 + 0.9 * p)
+            .blur(radius: reduceMotion ? 0 : (1 - p) * 4)
+            .overlay {
+                if p < 1 && !reduceMotion {
+                    DustField(seed: UInt64(truncatingIfNeeded: key)).opacity(Double(1 - p)).allowsHitTesting(false)
+                }
+            }
+            .onAppear {
+                guard p < 1 else { return }
+                DustReveal.seen.insert(key)
+                if reduceMotion { p = 1; return }
+                withAnimation(.easeOut(duration: 0.75).delay(0.05)) { p = 1 }
+            }
+    }
+}
+
+/// «Пыль» на месте строк текста
+struct DustField: View {
+    let seed: UInt64
+    var body: some View {
+        Canvas { g, size in
+            var rng = SplitMix(seed: seed)
+            let line: CGFloat = 22
+            var y: CGFloat = 6
+            while y < size.height - 2 {
+                // ширина «строки» — как у настоящего текста: последняя короче
+                let last = y + line > size.height - 2
+                let w = size.width * (last ? CGFloat(rng.next() % 50 + 30) / 100 : CGFloat(rng.next() % 15 + 85) / 100)
+                for _ in 0..<Int(w / 2.2) {
+                    let x = CGFloat(rng.next() % 10_000) / 10_000 * w
+                    let dy = CGFloat(rng.next() % 100) / 100 * 12
+                    let a = Double(rng.next() % 100) / 100 * 0.7
+                    g.fill(Path(ellipseIn: CGRect(x: x, y: y + dy, width: 1.6, height: 1.6)), with: .color(.primary.opacity(a)))
+                }
+                y += line
             }
         }
     }

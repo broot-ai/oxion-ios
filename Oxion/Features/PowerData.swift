@@ -324,7 +324,8 @@ struct OxRemoteImage<Placeholder: View>: View {
             if let img = shown {
                 Image(uiImage: img).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
                     .blur(radius: sensitive && !revealed ? 40 : 0, opaque: !fit)
-                    .transition(.opacity)
+                    // фото из сети проявляется из размытия, как в Threads
+                    .transition(gated ? .blurReplace : .opacity)
                 if sensitive && !revealed {
                     GeometryReader { g in
                         SensitiveCover(compact: g.size.width < 180 || g.size.height < 160) { revealed = true }
@@ -386,7 +387,7 @@ struct OxRemoteImage<Placeholder: View>: View {
         if let i = await MediaLoader.shared.load(url, maxPixel: maxPixel) {
             // откровенные фото размываем ещё до показа
             if gated { sensitive = await SensitiveGuard.shared.check(i, url: url) }
-            withAnimation(.easeOut(duration: 0.25)) { img = i }
+            withAnimation(.easeOut(duration: gated ? 0.45 : 0.25)) { img = i }
         }
     }
 }
