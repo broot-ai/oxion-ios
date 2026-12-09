@@ -135,6 +135,16 @@ struct WallPreset: Identifiable, Equatable {
     var dark = false
     var swiftColors: [Color] { colors.map { Color(hex: $0) } }
 
+    /// Цвета для светлой темы: тёмный набор осветляется в свой же оттенок (а не заменяется лаймом)
+    var lightColors: [Color] {
+        guard dark else { return swiftColors }
+        return colors.map { c in
+            func mix(_ v: UInt32) -> UInt32 { UInt32(Double(v) + (255 - Double(v)) * 0.78) }
+            let r = mix((c >> 16) & 0xFF), g = mix((c >> 8) & 0xFF), b = mix(c & 0xFF)
+            return Color(hex: (r << 16) | (g << 8) | b)
+        }
+    }
+
     static let all: [WallPreset] = [
         .init(id: "oxion", colors: [0x1E3A0C, 0x4C7A14, 0x0D2414, 0x2E5B1F], dark: true),
         .init(id: "night", colors: [0x0B1640, 0x1F3A8A, 0x101028, 0x4B2A7A], dark: true),
@@ -267,7 +277,7 @@ final class ChatWallpaper {
     var presetId: String { didSet {
         save()
         engine.setColors(preset.swiftColors)
-        lightEngine.setColors((preset.dark ? (WallPreset.all.first { $0.id == "lime" } ?? preset) : preset).swiftColors)
+        lightEngine.setColors(preset.lightColors)
     } }
     var pattern: WallPattern { didSet { save() } }
     var mask: Bool { didSet { save() } }
@@ -276,7 +286,7 @@ final class ChatWallpaper {
     var moveOnSend: Bool { didSet { save() } }
     var enabled: Bool { didSet { save() } }
     let engine: TWallpaperEngine
-    /// для светлой темы: тёмные наборы заменяются светлым лаймовым
+    /// для светлой темы: тёмные наборы — их же осветлённые цвета
     let lightEngine: TWallpaperEngine
 
     var preset: WallPreset { WallPreset.all.first { $0.id == presetId } ?? WallPreset.all[0] }
@@ -293,7 +303,7 @@ final class ChatWallpaper {
         enabled = d.object(forKey: "wall_on") as? Bool ?? true
         let p = WallPreset.all.first { $0.id == pid } ?? WallPreset.all[0]
         engine = TWallpaperEngine(colors: p.swiftColors)
-        lightEngine = TWallpaperEngine(colors: (p.dark ? (WallPreset.all.first { $0.id == "lime" } ?? p) : p).swiftColors)
+        lightEngine = TWallpaperEngine(colors: p.lightColors)
     }
 
     private func save() {
@@ -330,18 +340,21 @@ struct ChatWallpaperBackground: View {
 struct ChatWallpaperSettingsView: View {
     @State private var w = ChatWallpaper.shared
     @State private var previews: [String: TWallpaperEngine] = [:]
+    @Environment(\.colorScheme) private var scheme
+    private var light: Bool { scheme == .light }
 
     var body: some View {
         List {
             Section {
                 ZStack {
-                    TWallpaperView(engine: w.engine, pattern: w.pattern, mask: w.mask, opacity: w.opacity, animate: w.animate)
+                    // предпросмотр — ровно так, как фон выглядит в чате в текущей теме
+                    ChatWallpaperBackground()
                     ChatPreview(fontSize: 15, radius: 18)
                 }
                 .frame(height: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .opacity(w.enabled ? 1 : 0.35)
-                .onTapGesture { Haptic.tap(); w.engine.toNextPosition() }
+                .onTapGesture { Haptic.tap(); w.engine.toNextPosition(); w.lightEngine.toNextPosition() }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } footer: {
@@ -356,7 +369,8 @@ struct ChatWallpaperSettingsView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(WallPreset.all) { p in
-                            let e = previews[p.id] ?? TWallpaperEngine(colors: p.swiftColors)
+                            let key = p.id + (light ? "-l" : "")
+                            let e = previews[key] ?? TWallpaperEngine(colors: light ? p.lightColors : p.swiftColors)
                             Button {
                                 Haptic.tap()
                                 withAnimation(.snappy) { w.presetId = p.id }
@@ -373,7 +387,7 @@ struct ChatWallpaperSettingsView: View {
                                     }
                             }
                             .buttonStyle(.plain)
-                            .onAppear { if previews[p.id] == nil { previews[p.id] = e } }
+                            .onAppear { if previews[key] == nil { previews[key] = e } }
                         }
                     }
                     .padding(.vertical, 4)

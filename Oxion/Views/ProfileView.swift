@@ -269,7 +269,6 @@ struct ProfileView: View {
         list.append(OxSearchItem("Визитка и пропуск", S, "wallet.pass.fill", Color(hex: 0x30C46A), ["пропуск", "визитка", "встряхнуть", "тряска", "вход в зал", "qr"], push: { CardPassSettingsView() }))
         list.append(OxSearchItem("Уведомления", S, "bell.badge.fill", Color(hex: 0xFF5A4E), ["push", "пуши", "оповещения", "уведомления"], push: { NotificationSettingsView() }))
             list.append(OxSearchItem("Умные уведомления", S, "bell.and.waves.left.and.right", Color(hex: 0xFF5A4E), ["напоминания", "умные", "уведомления"], push: { SmartNotifySettingsView() }))
-            list.append(OxSearchItem("Цвет профиля", S, "paintpalette.fill", Color(hex: 0xB2EE37), ["цвет", "профиль", "фон профиля", "оформление профиля"], push: { ProfileColorSettingsView() }))
             list.append(OxSearchItem("Звонки", S, "phone.fill", Color(hex: 0x34C759), ["звонки", "callkit", "интеграция", "история вызовов", "экран блокировки"], push: { CallSettingsView() }))
             list.append(OxSearchItem("Блокировка и Face ID", S, "lock.fill", Color(hex: 0x34C759), ["блокировка", "автоблокировка", "face id", "код", "пароль", "переключатель", "скрыть", "приватность"], push: { AppLockSettingsView() }))
             list.append(OxSearchItem("Хранилище OXION", S, "tray.full.fill", Color(hex: 0x30B0C7), ["хранилище", "файлы", "галерея", "документы", "поделиться", "pdf", "видео", "сохранённое"], push: { LibraryView() }))
@@ -448,7 +447,6 @@ struct AppSettingsHubView: View {
                 link("Уведомления", "bell.badge.fill", Color(hex: 0xFF5A4E)) { NotificationSettingsView() }
                 link("Язык · Language", "globe", Color(hex: 0x3FD6C9)) { LanguageSettingsView() }
                 link("Оформление", "paintbrush.fill", Color(hex: 0x8E7CFF)) { AppearanceSettingsView() }
-                link("Цвет профиля", "paintpalette.fill", Color(hex: 0xB2EE37)) { ProfileColorSettingsView() }
                 link("Визитка и пропуск", "wallet.pass.fill", Color(hex: 0x30C46A)) { CardPassSettingsView() }
                 link("Блокировка и Face ID", "lock.fill", Color(hex: 0x34C759)) { AppLockSettingsView() }
                 link("Хранилище OXION", "tray.full.fill", Color(hex: 0x30B0C7)) { LibraryView() }
