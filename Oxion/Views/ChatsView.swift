@@ -141,7 +141,8 @@ struct ChatsView: View {
     @State private var stories = StoriesStore.shared
     @State private var notices = AppNoticeStore.shared
 
-    enum ChatRoute: Hashable { case chat(ChatRef), archive, ai, requests }
+    enum ChatRoute: Hashable { case chat(ChatRef), chatAt(ChatRef, msg: Int?, summary: Int?), archive, ai, requests }
+    @Environment(AppModel.self) private var model
 
     private var filtered: [ChatItem] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -270,10 +271,17 @@ struct ChatsView: View {
             .navigationDestination(for: ChatRoute.self) { r in
                 switch r {
                 case .chat(let ref): ChatView(chatId: ref.id, title: ref.name)
+                case .chatAt(let ref, let msg, let sum): ChatView(chatId: ref.id, title: ref.name, startAt: msg, startSummary: sum)
                 case .archive: ArchivedChatsView { path.append(.chat($0)) }
                 case .ai: AICoachView()
                 case .requests: MessageRequestsView { path.append(.chat($0)) }
                 }
+            }
+            .task(id: model.chatOpen) {
+                guard let o = model.chatOpen else { return }
+                let name = (store.active + store.archived).first { $0.id == o.chatId }?.peer.name ?? "Чат"
+                path = [.chatAt(ChatRef(id: o.chatId, name: name), msg: o.msg, summary: o.summary)]
+                model.chatOpen = nil
             }
             .sheet(isPresented: $newChat) {
                 NewMessageSheet { ref in
@@ -593,6 +601,10 @@ enum ChatTime {
 struct ChatView: View {
     let chatId: Int
     let title: String
+    /// открыть сразу на этом сообщении (ссылка на заметку)
+    var startAt: Int? = nil
+    /// открыть сразу эту сводку (ссылка на краткое содержание)
+    var startSummary: Int? = nil
 
     @Environment(ChatsStore.self) private var chats
     @Environment(\.dismiss) private var dismiss
@@ -632,6 +644,10 @@ struct ChatView: View {
     @State private var pullArmed = false
     @State private var scrollDragging = false
     @State private var showSummary = false
+    @State private var summaryId: Int?
+    /// «Показать в чате»: куда прокрутить и что подсветить
+    @State private var jumpTarget: Int?
+    @State private var highlightId: Int?
     // группа или канал
     @State private var group: GroupInfo?
     @State private var senders: [Int: GSender] = [:]
@@ -766,7 +782,7 @@ struct ChatView: View {
             // при открытии — сразу внизу, без прокрутки сверху вниз
             .opacity(didInitialScroll || messages.isEmpty ? 1 : 0)
             .onChange(of: messages.last?.id) { old, new in
-                guard let id = new else { return }
+                guard let id = new, jumpTarget == nil else { return }
                 if !didInitialScroll {
                     jumpToBottom(proxy, id)
                 } else {
@@ -776,6 +792,35 @@ struct ChatView: View {
             // сообщения уже были (из кэша) — onChange не сработает, прокручиваем при появлении
             .onAppear {
                 if let id = messages.last?.id, !didInitialScroll { jumpToBottom(proxy, id) }
+            }
+            // «Показать в чате»: прокрутить к сообщению и подсветить; если его нет среди загруженных — подгрузить с него
+            .onChange(of: jumpTarget) { _, target in
+                guard let target else { return }
+                Task {
+                    if !messages.contains(where: { $0.id == target }) {
+                        do {
+                            let r: ChatDetail = try await API.call("/chats/\(chatId)", query: ["from_id": String(target)])
+                            messages = r.messages.filter { $0.deleted != true }
+                        } catch {
+                            OxAlert.error(error.localizedDescription)
+                        }
+                    }
+                    guard messages.contains(where: { $0.id == target }) else {
+                        OxAlert.show(icon: "text.bubble", tint: .orange, title: "Сообщение не найдено", message: "Возможно, его удалили")
+                        jumpTarget = nil
+                        return
+                    }
+                    didInitialScroll = true
+                    for ms in [0, 120, 300] {
+                        try? await Task.sleep(for: .milliseconds(ms))
+                        withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(target, anchor: .center) }
+                    }
+                    withAnimation(.easeOut(duration: 0.25)) { highlightId = target }
+                    Haptic.tap(.light)
+                    try? await Task.sleep(for: .seconds(1.6))
+                    withAnimation(.easeOut(duration: 0.6)) { highlightId = nil }
+                    jumpTarget = nil
+                }
             }
             // защита включилась/выключилась — переписка перестраивается, снова встаём вниз
             .onChange(of: shielded) {
@@ -804,7 +849,13 @@ struct ChatView: View {
             }
         }
         .sheet(item: $fwdSheet) { m in ForwardSheet(currentChatId: chatId, messageId: m.id).environment(chats) }
-        .sheet(isPresented: $showSummary) { ChatSummarySheet(chatId: chatId, title: peer?.name ?? title) }
+        .sheet(isPresented: $showSummary, onDismiss: { summaryId = nil }) {
+            ChatSummarySheet(chatId: chatId, title: peer?.name ?? title, savedId: summaryId) { id in jumpTarget = id }
+        }
+        .onAppear {
+            if let s = startSummary, summaryId == nil, !showSummary { summaryId = s; showSummary = true }
+            if let m = startAt, jumpTarget == nil { jumpTarget = m }
+        }
         .sheet(item: $productBox) { b in
             NavigationStack { ProductView(productId: b.id, onCart: { _ in }) }
         }
@@ -1232,6 +1283,14 @@ struct ChatView: View {
                         Haptic.tap(.medium)
                         Task { await react(m, quickReaction) }
                     })
+                    .background {
+                        if highlightId == m.id {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(Color.lime.opacity(0.22))
+                                .padding(.horizontal, -8).padding(.vertical, -3)
+                                .transition(.opacity)
+                        }
+                    }
                     .id(m.id)
                     .transition(Self.bubbleTransition(mine: m.mine))
     }

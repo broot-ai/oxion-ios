@@ -192,6 +192,9 @@ final class AppModel {
     var profileBox: IdBox?
     /// ветка, открытая по ссылке …/t/123
     var postBox: IdBox?
+    /// открыть чат на сообщении или сводке (ссылки на заметку и краткое содержание)
+    struct ChatOpen: Equatable { let chatId: Int; let msg: Int?; let summary: Int? }
+    var chatOpen: ChatOpen?
     /// экран «Кольцевая лампа»
     var ringLight = false
     /// клуб партнёра, открытый по QR / ссылке …/g/КОД
@@ -291,6 +294,16 @@ final class AppModel {
             if parts.count > 1, let id = Int(parts[1]), id > 0 { openTrainerId = id }
         case "post" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
+        case "summary" where parts.count > 2:
+            if let c = Int(parts[1]), let sid = Int(parts[2]) {
+                selectedTab = .chats
+                chatOpen = ChatOpen(chatId: c, msg: nil, summary: sid)
+            }
+        case "chatmsg" where parts.count > 2:
+            if let c = Int(parts[1]), let m = Int(parts[2]) {
+                selectedTab = .chats
+                chatOpen = ChatOpen(chatId: c, msg: m, summary: nil)
+            }
         case "share" where parts.count > 1:
             if let s = parts[1].removingPercentEncoding, let u = URL(string: s) {
                 Task { await ShareLinks.open(u, model: self) }

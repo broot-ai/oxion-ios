@@ -42,7 +42,7 @@ enum ShareLinks {
     nonisolated static func isShare(_ url: URL) -> Bool {
         guard let h = url.host?.lowercased(), h == AppSettings.serverURL.host?.lowercased() else { return false }
         let p = url.pathComponents.filter { $0 != "/" }
-        return p.count == 2 && ["post", "profile", "trainer", "club", "invite"].contains(p[0]) && p[1].count == 11
+        return p.count == 2 && ["post", "profile", "trainer", "club", "invite", "summary", "note"].contains(p[0]) && p[1].count == 11
     }
 
     /// открыть длинную ссылку внутри приложения; неверная — «Такой ссылки нет»
