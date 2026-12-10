@@ -1034,6 +1034,7 @@ struct StoryShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("story.privacy") private var privacyRaw = StoryPrivacy.all.rawValue
     @AppStorage("story.allowShots") private var allowShots = true
+    @AppStorage("story.period") private var period = 24
     @State private var closeCount = 0
     @State private var selected: Set<Int> = []
     @State private var pickClose = false
@@ -1142,7 +1143,8 @@ struct StoryShareSheet: View {
         var fields: [String: String] = [
             "caption": caption.trimmingCharacters(in: .whitespacesAndNewlines),
             "privacy": privacy.rawValue,
-            "allow_shots": allowShots ? "1" : "0"
+            "allow_shots": allowShots ? "1" : "0",
+            "period": String(period)
         ]
         if privacy == .selected { fields["selected"] = selected.map(String.init).joined(separator: ",") }
         if !areas.isEmpty, let d = try? JSONSerialization.data(withJSONObject: areas), let js = String(data: d, encoding: .utf8) {

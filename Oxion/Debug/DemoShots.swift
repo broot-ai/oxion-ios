@@ -17,6 +17,30 @@ struct DemoSwitch: View {
 }
 
 #if DEBUG
+private struct StoryEditDemo: View {
+    let moved: Bool
+    @State private var caption = ""
+    private var img: UIImage {
+        let r = ImageRenderer(content:
+            ZStack {
+                LinearGradient(colors: [Color(hex: 0x1D3B2A), Color(hex: 0x0B1712)], startPoint: .top, endPoint: .bottom)
+                VStack(spacing: 14) {
+                    Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 120)).foregroundStyle(Color(hex: 0xB2EE37))
+                    Text("Тренировка").font(.system(size: 44, weight: .heavy)).foregroundStyle(.white)
+                    Text("5 подходов · 48 мин").font(.title2).foregroundStyle(.white.opacity(0.7))
+                }
+            }.frame(width: 390, height: 844))
+        r.scale = 2
+        return r.uiImage ?? UIImage()
+    }
+    var body: some View {
+        StoryEditorView(media: .photo(img), player: nil, caption: $caption,
+                        initialMedia: moved ? StoryMediaTransform(offset: CGSize(width: 0.04, height: -0.03), scale: 0.62, angle: -8) : nil,
+                        onBack: {}, onNext: { _ in })
+            .background(Color.black)
+    }
+}
+
 private struct DemoShotView: View {
     let kind: String
     @Environment(AppModel.self) private var model
@@ -42,6 +66,7 @@ private struct DemoShotView: View {
                         ChatCameraCard(onClose: {}, onSend: { _ in }, startExpanded: kind == "cam_more")
                             .frame(height: 520).padding(.horizontal, 8).padding(.bottom, 6)
                     }
+                case "story", "story_moved": StoryEditDemo(moved: kind == "story_moved")
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()

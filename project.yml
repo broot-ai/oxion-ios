@@ -67,6 +67,7 @@ targets:
           - UIInterfaceOrientationPortrait
         LSApplicationQueriesSchemes:
           - tg
+          - instagram-stories
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: ru.oxion.app

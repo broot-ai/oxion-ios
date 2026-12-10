@@ -231,6 +231,10 @@ final class StoryEditState {
     var audio: StoryAudio?
     var muted = false
     var paused = false
+    /// где и как лежит само фото/видео (пальцами)
+    var media = StoryMediaTransform()
+    /// показывать большую надпись «Улучшение»
+    var enhanceHUD = false
 
     func add(_ o: StoryOverlay) {
         withAnimation(.spring(duration: 0.35, bounce: 0.3)) { overlays.append(o) }
@@ -244,7 +248,7 @@ final class StoryEditState {
         let o = overlays.remove(at: i)
         overlays.append(o)
     }
-    var hasEdits: Bool { !overlays.isEmpty || !drawing.strokes.isEmpty || !adjust.isIdentity }
+    var hasEdits: Bool { !overlays.isEmpty || !drawing.strokes.isEmpty || !adjust.isIdentity || !media.isIdentity }
 }
 
 /// Что дальше уходит в публикацию
@@ -262,6 +266,8 @@ struct StoryEditorView: View {
     let player: AVPlayer?
     @Binding var caption: String
     var initialOverlays: [StoryOverlay] = []
+    /// для демо-скриншотов: сразу подвинутое фото
+    var initialMedia: StoryMediaTransform? = nil
     var onBack: () -> Void
     var onNext: (StoryExport) -> Void
 
@@ -277,6 +283,9 @@ struct StoryEditorView: View {
     @State private var adjustBackup: StoryAdjust?
     @State private var audioPlayer: AVPlayer?
     @State private var savedToast = false
+    @State private var videoSize: CGSize = CGSize(width: 1080, height: 1920)
+    @State private var instaShare: ShareImage?
+    @AppStorage("story.period") private var period = 24
 
     static let blue = Color(hex: 0x3478F6)
 
@@ -323,6 +332,9 @@ struct StoryEditorView: View {
                 st.add(o)
             }
         }
+        .sheet(item: $instaShare) { s in
+            ActivitySheet(items: [s.image]).presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $widgetsSheet) {
             StoryWidgetsSheet { o in st.add(o) }
         }
@@ -335,6 +347,7 @@ struct StoryEditorView: View {
         .task(id: st.adjust) { await refreshPreview() }
         .onAppear {
             if st.overlays.isEmpty && !initialOverlays.isEmpty { st.overlays = initialOverlays }
+            if let m = initialMedia, st.media.isIdentity { st.media = m }
         }
         .onDisappear { audioPlayer?.pause() }
         .preferredColorScheme(.dark)
@@ -349,6 +362,14 @@ struct StoryEditorView: View {
     @ViewBuilder private func canvas(_ size: CGSize) -> some View {
         ZStack {
             base(size)
+            StoryMediaGestures(state: st)
+                .allowsHitTesting(st.mode == .none && st.editing == nil)
+            if st.enhanceHUD { StoryEnhanceHUD(value: st.adjust.enhance).transition(.opacity) }
+            if st.reactionPicker != nil {
+                // тап мимо выбора реакции — закрыть
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { withAnimation { st.reactionPicker = nil } }
+            }
             StoryCanvasView(state: st)
                 .allowsHitTesting(st.mode == .draw)
             ForEach($st.overlays) { $o in
@@ -390,6 +411,16 @@ struct StoryEditorView: View {
                             .padding(.horizontal, 20).padding(.vertical, 13)
                             .background(Color(white: 0.15).opacity(0.94), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 1))
+                            .overlay(alignment: .trailing) { periodMenu.padding(.trailing, 8) }
+                        Button { Task { await shareInstagram() } } label: {
+                            Image(systemName: "camera.circle")
+                                .font(.system(size: 26, weight: .regular))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Поделиться в Instagram")
                     }
                     .padding(.horizontal, 10)
                 }
@@ -404,7 +435,6 @@ struct StoryEditorView: View {
                     .transition(.opacity.combined(with: .scale))
             }
         }
-        .onTapGesture { if st.reactionPicker != nil { withAnimation { st.reactionPicker = nil } } }
     }
 
     /// сверху справа: пауза, звук, сохранить
@@ -433,14 +463,70 @@ struct StoryEditorView: View {
 
     private var isVideo: Bool { if case .video = media { return true } else { return false } }
 
+    /// «24» в поле подписи: сколько часов история будет видна (как в Telegram)
+    private var periodMenu: some View {
+        Menu {
+            Section("Выберите, как долго история будет видна.") {
+                ForEach([6, 12, 24, 48], id: \.self) { h in
+                    Button {
+                        period = h
+                        Haptic.tap(.light)
+                    } label: {
+                        if period == h { Label("\(h) " + RU.plural(h, "час", "часа", "часов"), systemImage: "checkmark") } else { Text("\(h) " + RU.plural(h, "час", "часа", "часов")) }
+                    }
+                }
+            }
+        } label: {
+            ZStack {
+                Circle().stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1.6, dash: [2.6, 2]))
+                Text("\(period)").font(.system(size: 10.5, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            }
+            .frame(width: 24, height: 24)
+            .frame(width: 40, height: 40)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Сколько часов видна история: \(period)")
+    }
+
+    /// Instagram Stories: картинка уходит фоном в Instagram; если Instagram нет — обычное «Поделиться»
+    private func shareInstagram() async {
+        st.editing = nil
+        guard case .photo(let i) = media else {
+            OxAlert.show(icon: "info.circle", title: "Видео можно отправить после публикации", message: "Сохраните историю и выложите её в Instagram из «Фото»")
+            return
+        }
+        let size = st.canvas
+        guard size.width > 1 else { return }
+        let r = ImageRenderer(content: StoryRenderLayer(state: st, base: st.adjust.apply(i.oxResized(maxSide: 2200)), size: size))
+        r.scale = 1080 / size.width
+        r.isOpaque = true
+        guard let img = r.uiImage else { return }
+        let bundle = Bundle.main.bundleIdentifier ?? "ru.oxion.app"
+        if let u = URL(string: "instagram-stories://share?source_application=\(bundle)"),
+           UIApplication.shared.canOpenURL(u), let png = img.pngData() {
+            UIPasteboard.general.setItems([["com.instagram.sharedSticker.backgroundImage": png]],
+                                          options: [.expirationDate: Date().addingTimeInterval(300)])
+            await UIApplication.shared.open(u)
+        } else {
+            instaShare = ShareImage(image: img)
+        }
+    }
+
     @ViewBuilder private func base(_ size: CGSize) -> some View {
         switch media {
         case .photo(let i):
-            Image(uiImage: preview ?? i).resizable().scaledToFill()
-                .frame(width: size.width, height: size.height).clipped()
-        case .video:
+            StoryPlacedPhoto(image: preview ?? i, transform: st.media, size: size)
+        case .video(let url):
             if let player {
-                StoryVideoLayer(player: player)
+                StoryPlacedVideo(player: player, videoSize: videoSize, transform: st.media, size: size)
+                    .task(id: url) {
+                        let a = AVURLAsset(url: url)
+                        if let t = try? await a.loadTracks(withMediaType: .video).first,
+                           let n = try? await t.load(.naturalSize), let tr = try? await t.load(.preferredTransform) {
+                            let r = n.applying(tr)
+                            videoSize = CGSize(width: abs(r.width), height: abs(r.height))
+                        }
+                    }
                     .brightness(st.adjust.brightness * 0.22)
                     .contrast(1 + st.adjust.contrast * 0.35 + st.adjust.enhance * 0.1)
                     .saturation(1 + st.adjust.saturation * 0.8 + st.adjust.enhance * 0.3)
@@ -822,7 +908,7 @@ struct StoryEditorView: View {
                 r.isOpaque = false
                 overlay = r.uiImage
             }
-            if let out = await StoryVideoBurn.export(url: url, overlay: overlay, adjust: st.adjust, canvas: size, audio: st.audio) {
+            if let out = await StoryVideoBurn.export(url: url, overlay: overlay, adjust: st.adjust, canvas: size, audio: st.audio, place: st.media) {
                 onNext(StoryExport(media: .video(out), linkPost: linkPost, linkRect: linkRect, areas: zones))
             } else {
                 OxAlert.error("Не удалось обработать видео")
@@ -850,8 +936,7 @@ struct StoryRenderLayer: View {
     var body: some View {
         ZStack {
             if let base {
-                Image(uiImage: base).resizable().scaledToFill()
-                    .frame(width: size.width, height: size.height).clipped()
+                StoryPlacedPhoto(image: base, transform: state.media, size: size)
             }
             if !state.drawing.strokes.isEmpty {
                 Image(uiImage: state.drawing.image(from: CGRect(origin: .zero, size: size), scale: 3))
@@ -1109,7 +1194,8 @@ struct StoryOverlayItem: View {
             .opacity(active && state.overTrash ? 0.4 : 1)
             .gesture(
                 SimultaneousGesture(
-                    DragGesture(minimumDistance: 1)
+                    // порог 4 pt: иначе лёгкое касание считается перетаскиванием и тап не срабатывает
+                    DragGesture(minimumDistance: 4)
                         .onChanged { v in
                             if state.dragging != o.id { state.dragging = o.id; state.bringToFront(o.id) }
                             live = snap(v.translation)
@@ -1232,6 +1318,8 @@ struct StoryGuidesView: View {
 struct StoryTextEditor: View {
     let state: StoryEditState
     @FocusState private var focus: Bool
+    @State private var emojis = false
+    @State private var backup: StoryOverlay?
 
     private var index: Int? { state.overlays.firstIndex { $0.id == state.editing } }
 
@@ -1249,8 +1337,8 @@ struct StoryTextEditor: View {
                         .glassEffect(.regular.interactive(), in: .circle)
                         Spacer()
                         Button { close() } label: {
-                            Image(systemName: "checkmark").accessibilityLabel("Готово").font(.headline.bold()).foregroundStyle(Color.onLime)
-                                .frame(width: 44, height: 44).background(Color.lime, in: Circle())
+                            Image(systemName: "checkmark").accessibilityLabel("Готово").font(.headline.bold()).foregroundStyle(.white)
+                                .frame(width: 44, height: 44).background(StoryEditorView.blue, in: Circle())
                         }
                     }
                     .padding(.horizontal, 16)
@@ -1259,7 +1347,7 @@ struct StoryTextEditor: View {
                                                 set: { v in if state.overlays.indices.contains(i) { state.overlays[i].text = v } }),
                               axis: .vertical)
                         .focused($focus)
-                        .font(o.font.font(34))
+                        .font(o.font.font(34 * min(2.4, max(0.5, o.scale))))
                         .multilineTextAlignment(o.align)
                         .foregroundStyle(o.style == .filled ? (o.color.isLight ? Color.black : Color.white) : o.color)
                         .padding(.horizontal, 12).padding(.vertical, 6)
@@ -1267,6 +1355,19 @@ struct StoryTextEditor: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 24)
                     Spacer()
+                    if emojis {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHGrid(rows: [GridItem(.fixed(40)), GridItem(.fixed(40))], spacing: 4) {
+                                ForEach(StoryEmoji.all.prefix(160), id: \.self) { e in
+                                    Button { mutate { $0.text += e } } label: { Text(e).font(.system(size: 30)) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                        }
+                        .frame(height: 88)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                     // панель над клавиатурой: цвет, стиль, выравнивание, шрифт
                     HStack(spacing: 16) {
                         ColorPicker("", selection: Binding(get: { o.color }, set: { c in mutate { $0.color = c } }), supportsOpacity: false)
@@ -1285,6 +1386,11 @@ struct StoryTextEditor: View {
                             Image(systemName: o.align == .center ? "text.aligncenter" : (o.align == .leading ? "text.alignleft" : "text.alignright"))
                                 .font(.title3).foregroundStyle(.white).frame(width: 38, height: 38)
                         }
+                        Button { withAnimation(.snappy) { emojis.toggle() } } label: {
+                            Image(systemName: emojis ? "keyboard" : "face.smiling")
+                                .font(.title3).foregroundStyle(.white).frame(width: 38, height: 38)
+                        }
+                        .accessibilityLabel("Эмодзи")
                         Spacer()
                         Menu {
                             ForEach(StoryFont.allCases) { f in
@@ -1305,7 +1411,15 @@ struct StoryTextEditor: View {
                     .padding(.bottom, 8)
                 }
             }
-            .onAppear { focus = true }
+            .overlay(alignment: .leading) {
+                // слева: размер текста, как в Telegram
+                StoryWidthSlider(value: Binding(get: { (min(2.4, max(0.5, o.scale)) - 0.5) / 1.9 * 38 + 2 },
+                                                set: { v in if state.overlays.indices.contains(i) { state.overlays[i].scale = 0.5 + (v - 2) / 38 * 1.9 } }),
+                                 color: .white)
+                    .frame(width: 34, height: 240)
+                    .padding(.leading, 4)
+            }
+            .onAppear { focus = true; backup = state.overlays[safe: i] }
         }
     }
 
@@ -1330,7 +1444,11 @@ struct StoryTextEditor: View {
         state.editing = nil
     }
 
-    private func cancel() { close() }
+    /// крестик: отменить правку (новый текст — удалить)
+    private func cancel() {
+        if let i = index, let b = backup, !b.text.isEmpty { state.overlays[i] = b }
+        close()
+    }
 }
 
 
@@ -1482,7 +1600,8 @@ enum StoryVideoBurn {
         return w.status == .completed ? out : nil
     }
 
-    static func export(url: URL, overlay: UIImage?, adjust: StoryAdjust, canvas: CGSize, audio: StoryAudio? = nil) async -> URL? {
+    static func export(url: URL, overlay: UIImage?, adjust: StoryAdjust, canvas: CGSize, audio: StoryAudio? = nil,
+                       place: StoryMediaTransform = StoryMediaTransform()) async -> URL? {
         let src = AVURLAsset(url: url)
         guard let track = try? await src.loadTracks(withMediaType: .video).first,
               let nat = try? await track.load(.naturalSize),
@@ -1529,7 +1648,23 @@ enum StoryVideoBurn {
         let overlayImage = ov
         let needsVideoFX = overlayImage != nil || !a.isIdentity
         guard let ex = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetHighestQuality) else { return nil }
-        if needsVideoFX {
+        if !place.isIdentity {
+            // видео подвинули/уменьшили/повернули: собираем кадр холста 1080×… с размытым фоном
+            let outSize = StoryVideoPlace.render(canvas)
+            let fullOverlay = overlay.flatMap { CIImage(image: $0) }.map { o -> CIImage in
+                let k = outSize.width / max(1, o.extent.width)
+                return o.transformed(by: CGAffineTransform(scaleX: k, y: k))
+            }
+            guard let vc = try? await AVMutableVideoComposition.videoComposition(with: comp, applyingCIFiltersWithHandler: { req in
+                let src = a.apply(req.sourceImage.clampedToExtent()).cropped(to: req.sourceImage.extent)
+                var img = StoryVideoPlace.frame(src, m: place, out: outSize)
+                if let o = fullOverlay { img = o.composited(over: img).cropped(to: CGRect(origin: .zero, size: outSize)) }
+                req.finish(with: img, context: nil)
+            }) else { return nil }
+            let mvc = vc.mutableCopy() as! AVMutableVideoComposition
+            mvc.renderSize = outSize
+            ex.videoComposition = mvc
+        } else if needsVideoFX {
             guard let vc = try? await AVMutableVideoComposition.videoComposition(with: comp, applyingCIFiltersWithHandler: { req in
                 let src = req.sourceImage
                 var img = a.apply(src.clampedToExtent()).cropped(to: src.extent)
@@ -1550,4 +1685,10 @@ enum StoryVideoBurn {
             return nil
         }
     }
+}
+
+
+struct ShareImage: Identifiable {
+    let id = UUID()
+    let image: UIImage
 }
