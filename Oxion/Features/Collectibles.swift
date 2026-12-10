@@ -277,7 +277,7 @@ struct UnameOfferBubble: View {
             .padding(.top, 14)
             Group {
                 if mine {
-                    Text("Вы предложили \(card?["owner"]?.string ?? "владельцу") **\(Coins.fmt(amount)) монет** за имя **@\(username)**")
+                    Text("Вы предложили **\(Coins.fmt(amount)) монет** за имя **@\(username)**")
                 } else {
                     Text("\(card?["buyer"]?.string ?? "Собеседник") предлагает вам **\(Coins.fmt(amount)) монет** за ваше имя **@\(username)**")
                 }
@@ -287,12 +287,12 @@ struct UnameOfferBubble: View {
             if pending && !mine {
                 HStack(spacing: 8) {
                     Button { Task { await act("reject") } } label: {
-                        Label("Отклонить", systemImage: "xmark.circle.fill").font(.subheadline.weight(.semibold))
+                        Label("Отклонить", systemImage: "xmark.circle.fill").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: 38)
                     }
                     .buttonStyle(.glass)
                     Button { confirmSale() } label: {
-                        Label("Принять", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold))
+                        Label("Принять", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: 38)
                     }
                     .buttonStyle(.glassProminent).tint(.lime).foregroundStyle(Color.onLime)
