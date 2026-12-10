@@ -105,6 +105,8 @@ struct ProfileView: View {
                                     .padding(.vertical, 4)
                                     .glassEffect(.regular.tint(Color.lime.opacity(0.3)), in: .capsule)
                             }
+                            // баланс монет OXION, как «Balance» в профиле Telegram
+                            CoinBalanceChip().padding(.top, 2)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

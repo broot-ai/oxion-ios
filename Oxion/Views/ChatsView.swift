@@ -1559,6 +1559,11 @@ struct Bubble: View {
                             .overlay(alignment: .bottomTrailing) { meta(on: false).padding(.trailing, 10).padding(.bottom, 5) }
                             .foregroundStyle(ink)
                             .background(shape.fill(fill))
+                    } else if isCardOnly, m.kind == "uname_offer" {
+                        UnameOfferBubble(card: m.card, mine: m.mine)
+                            .overlay(alignment: .bottomTrailing) { meta(on: false).padding(.trailing, 10).padding(.bottom, 4) }
+                            .foregroundStyle(ink)
+                            .background(shape.fill(fill))
                     } else if isCardOnly, m.kind == "gift" {
                         GiftBubble(card: m.card, mine: m.mine)
                             .overlay(alignment: .bottomTrailing) {

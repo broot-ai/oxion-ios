@@ -21,6 +21,9 @@ struct UserProfileView: View {
     @State private var showBio = false
     @State private var photoPick: PhotosPickerItem?
     @State private var showPhotoPick = false
+    /// @имя коллекционное — по тапу карточка «принадлежит…» и «Предложить цену»
+    @State private var collectible: CollectibleInfo?
+    @State private var showCollectible = false
 
     var body: some View {
         ScrollView {
@@ -152,6 +155,22 @@ struct UserProfileView: View {
                         } label: {
                             Text("@" + un).font(.subheadline.weight(.medium)).foregroundStyle(Color.limeInk)
                         }
+                        .opacity(collectible == nil ? 1 : 0)
+                        .overlay(alignment: .leading) {
+                            if collectible != nil {
+                                Button { showCollectible = true } label: {
+                                    HStack(spacing: 4) {
+                                        Text("@" + un).font(.subheadline.weight(.medium))
+                                        Image(systemName: "diamond.fill").font(.caption2)
+                                    }
+                                    .foregroundStyle(Color.limeInk)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Коллекционное имя @\(un)")
+                            }
+                        }
+                        .task(id: un) { collectible = await CollectibleCheck.info(un) }
+                        .sheet(isPresented: $showCollectible) { if let c = collectible { CollectibleSheet(info: c) } }
                         let more = (u.usernames ?? []).dropFirst()
                         if !more.isEmpty {
                             Text(String(localized: "также") + " " + more.map { "@" + $0 }.joined(separator: ", "))

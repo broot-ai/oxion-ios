@@ -43,6 +43,7 @@ struct AdminControlView: View {
                 link("Каналы и группы", "Галочки, блокировка, удаление", "megaphone.fill", Color(hex: 0x8E7CFF)) { AdminChatsView() }
                 link("Объявление в приложении", "Баннер для всех пользователей", "megaphone.and.waveform", .lime) { AdminNoticeView() }
                 link("Жалобы", "Разбор за 24 часа", "exclamationmark.bubble.fill", Color(hex: 0xFF5A4E)) { AdminReportsView() }
+                link("Коллекционные имена и монеты", "Выдать имя, начислить монеты", "at.circle.fill", .lime) { AdminCollectiblesView() }
                 link("Журнал действий", "Кто, что и когда сделал", "list.bullet.rectangle.portrait", .gray) { AdminLogView() }
             }
             Section("Инструменты") {
