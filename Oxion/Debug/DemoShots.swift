@@ -56,6 +56,7 @@ private struct IslandDemo: View {
             .padding(.horizontal, 16)
         }
         .oxionIslandMorph(ctrl, url: nil, name: "Oxion", enabled: true)
+        .preferredColorScheme(.light)
         .task {
             try? await Task.sleep(for: .milliseconds(300))
             guard let i = ctrl.island else { return }

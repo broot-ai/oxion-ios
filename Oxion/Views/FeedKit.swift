@@ -62,18 +62,23 @@ struct ShareURLButton<L: View>: View {
     var id: Int? = nil
     var message: String? = nil
     @ViewBuilder var label: () -> L
-    @State private var url: URL?
+    @State private var share: ShareImageURL?
+    @State private var busy = false
 
+    // ссылку берём у сервера только по нажатию: в длинных списках (заметки) не дёргаем сеть заранее
     var body: some View {
-        Group {
-            if let url {
-                if let message { ShareLink(item: url, message: Text(message)) { label() } }
-                else { ShareLink(item: url) { label() } }
-            } else {
-                Button { } label: { label() }.disabled(true)
+        Button {
+            guard !busy else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                if let u = await ShareLinks.get(kind, id) { share = ShareImageURL(url: u) }
             }
+        } label: { label().opacity(busy ? 0.5 : 1) }
+        .sheet(item: $share) { s in
+            ActivitySheet(items: message.map { [$0 as Any, s.url] } ?? [s.url])
+                .presentationDetents([.medium, .large])
         }
-        .task(id: "\(kind)\(id ?? 0)") { url = await ShareLinks.get(kind, id) }
     }
 }
 
@@ -358,4 +363,10 @@ struct GhostBubbleShape: Shape {
         // объединяем в один контур — пунктир идёт по внешнему краю, без линий поперёк пузыря
         return body.union(t)
     }
+}
+
+
+struct ShareImageURL: Identifiable {
+    let id = UUID()
+    let url: URL
 }

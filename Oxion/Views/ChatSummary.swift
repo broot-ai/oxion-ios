@@ -554,7 +554,8 @@ struct SummaryCalendarSheet: View {
                     .padding(.horizontal, 12)
                     .padding(.bottom, 90)
                 }
-                .onAppear { if let last = months.last { proxy.scrollTo(last, anchor: .top) } }
+                // открываемся на текущем месяце, как в Telegram
+                .defaultScrollAnchor(.bottom)
             }
             .navigationTitle("Календарь")
             .navigationBarTitleDisplayMode(.inline)
@@ -609,13 +610,14 @@ struct SummaryCalendarSheet: View {
         return VStack(alignment: .center, spacing: 10) {
             Text(f.string(from: m).capitalized).font(.headline)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
-                ForEach(["п", "в", "с", "ч", "п", "с", "в"].indices, id: \.self) { i in
-                    Text(["п", "в", "с", "ч", "п", "с", "в"][i]).font(.caption).foregroundStyle(.secondary)
+                // у каждой ячейки свой id: одинаковые числа в одной сетке SwiftUI выкидывает (терялись первые дни)
+                ForEach(0..<7, id: \.self) { i in
+                    Text(["п", "в", "с", "ч", "п", "с", "в"][i]).font(.caption).foregroundStyle(.secondary).id("h\(i)")
                 }
-                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 40) }
+                ForEach(0..<lead, id: \.self) { i in Color.clear.frame(height: 40).id("e\(i)") }
                 ForEach(1...count, id: \.self) { d in
                     let date = cal.date(byAdding: .day, value: d - 1, to: m)!
-                    cell(date, d)
+                    cell(date, d).id("d\(d)")
                 }
             }
         }
