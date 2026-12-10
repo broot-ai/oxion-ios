@@ -92,6 +92,8 @@ private struct DemoShotView: View {
                     }
                 case "story", "story_moved": StoryEditDemo(moved: kind == "story_moved")
                 case "island_0", "island_40", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
+                case "summary": ChatSummarySheet(chatId: 1, title: "Максим", demo: Self.summary)
+                case "summary_days": SummaryCalendarSheet(chatId: 1, onPick: { _ in }, demoDays: Self.calDays)
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()
@@ -143,6 +145,29 @@ private struct DemoShotView: View {
     }
     static var visitDetail: GymVisit {
         try! decoder.decode(GymVisit.self, from: Data(visitJSON(id: 8, inAgoMin: 60 * 24 + 100, durMin: 100, wStart: 12, wDur: 73, exercises: true).utf8))
+    }
+    static var summary: ChatSummary {
+        let f = SummaryDay.iso
+        let t = f.string(from: Date()), y = f.string(from: Date().addingTimeInterval(-86400))
+        let j = """
+        {"id":1,"headline":"Договорились тренироваться вместе по вторникам и четвергам","count":64,"period":"период",
+         "notes":[{"msg":5,"text":"Купить протеин и записаться к врачу на понедельник","day":"\(t)","by":"Максим"}],
+         "sections":[{"category":"agreements","title":"Договорённости","items":[{"text":"Завтра в 19:00 в зале Iron Gym","msg":3,"day":"\(t)"},{"text":"Максим берёт **пояс** и резинки","msg":4,"day":"\(y)"}]},
+                     {"category":"plans","title":"Планы и даты","items":[{"text":"Старт программы на массу — 15 декабря","msg":6,"day":"\(y)"}]},
+                     {"category":"questions","title":"Вопросы без ответа","items":[{"text":"Сколько стоит абонемент на 3 месяца?","msg":7,"day":"\(t)"}]}],
+         "workouts":[{"title":"Грудь и ноги","minutes":70,"msg":2,"day":"\(y)","date":"\(y)","exercises":[
+            {"name":"Жим штанги лёжа","matched":true,"sets":4,"reps":8,"weight":60},
+            {"name":"Приседания со штангой","matched":true,"sets":5,"reps":5,"weight":80},
+            {"name":"Махи гирей с хлопком","matched":false,"sets":3,"reps":15}]}],
+         "text":"","photos":[]}
+        """
+        return try! JSONDecoder().decode(ChatSummary.self, from: Data(j.utf8))
+    }
+    static var calDays: [SummaryCalendarSheet.Day] {
+        (0..<60).compactMap { i -> SummaryCalendarSheet.Day? in
+            guard i % 3 != 1 else { return nil }
+            return SummaryCalendarSheet.Day(day: SummaryDay.iso.string(from: Date().addingTimeInterval(-86400 * Double(i))), n: 5 + i, notes: i % 4 == 0 ? 1 : 0, photo: nil)
+        }
     }
     static func scan(_ kind: String) -> NFCScanReply {
         let j: String

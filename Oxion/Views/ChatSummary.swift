@@ -127,6 +127,8 @@ struct ChatSummarySheet: View {
     var savedId: Int? = nil
     /// «Показать в чате»
     var onJump: (Int) -> Void = { _ in }
+    /// для демо-скриншотов: готовая сводка без сети
+    var demo: ChatSummary? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var data: ChatSummary?
@@ -497,6 +499,7 @@ struct ChatSummarySheet: View {
     }
 
     private func load() async {
+        if let demo { data = demo; return }
         withAnimation { data = nil; error = nil; filter = "all" }
         do {
             let r: ChatSummary
@@ -524,6 +527,7 @@ struct ChatSummarySheet: View {
 struct SummaryCalendarSheet: View {
     let chatId: Int
     var onPick: (SummaryRange) -> Void
+    var demoDays: [Day]? = nil
 
     struct Day: Decodable { let day: String; let n: Int; let notes: Int; let photo: String? }
     private struct R: Decodable { let items: [Day] }
@@ -659,6 +663,7 @@ struct SummaryCalendarSheet: View {
     }
 
     private func load() async {
+        if let demoDays { days = Dictionary(demoDays.map { ($0.day, $0) }, uniquingKeysWith: { a, _ in a }); start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())); end = Calendar.current.startOfDay(for: Date()); return }
         let to = Int(Date().timeIntervalSince1970 * 1000)
         let from = Int((months.first ?? Date()).timeIntervalSince1970 * 1000)
         if let r: R = try? await API.call("/chats/\(chatId)/summary/days", query: ["from": String(from), "to": String(to)]) {
