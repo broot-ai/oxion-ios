@@ -95,6 +95,18 @@ private struct DemoShotView: View {
                 case "island_0", "island_40", "island_55", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
                 case "summary": ChatSummarySheet(chatId: 1, title: "Максим", demo: Self.summary)
                 case "summary_days": SummaryCalendarSheet(chatId: 1, onPick: { _ in }, demoDays: Self.calDays)
+                case "coll": Color.oxBg.ignoresSafeArea().sheet(isPresented: .constant(true)) { CollectibleSheet(info: Self.coll) }
+                case "coll_offer": CollectibleOfferSheet(info: Self.coll)
+                case "coll_chat":
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            UnameOfferBubble(card: Self.offerCard("pending"), mine: false)
+                                .background(Color.oxCard2, in: RoundedRectangle(cornerRadius: 20))
+                            UnameOfferBubble(card: Self.offerCard("accepted"), mine: true)
+                                .background(Color.lime.opacity(0.18), in: RoundedRectangle(cornerRadius: 20))
+                        }
+                        .padding(.top, 70)
+                    }
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()
@@ -146,6 +158,20 @@ private struct DemoShotView: View {
     }
     static var visitDetail: GymVisit {
         try! decoder.decode(GymVisit.self, from: Data(visitJSON(id: 8, inAgoMin: 60 * 24 + 100, durMin: 100, wStart: 12, wDur: 73, exercises: true).utf8))
+    }
+    static var coll: CollectibleInfo {
+        let j = """
+        {"username":"monk","owner":{"id":2,"name":"Максим","photo":null},"mine":false,"price":5050,"acquired_at":1773187200000,
+         "fee":0.05,"hours":[6,12,24,48,72],"balance":412500,"my_offer":null,"offers":null}
+        """
+        return try! JSONDecoder().decode(CollectibleInfo.self, from: Data(j.utf8))
+    }
+    static func offerCard(_ st: String) -> JSONValue {
+        let exp = (Date().timeIntervalSince1970 + 47 * 3600) * 1000
+        let j = """
+        {"offer_id":0,"username":"monk","amount":300000,"net":285000,"expires_at":\(exp),"status":"\(st)","buyer":"Давид","buyer_id":3,"owner":"Максим","owner_id":2}
+        """
+        return try! JSONDecoder().decode(JSONValue.self, from: Data(j.utf8))
     }
     static var summary: ChatSummary {
         let f = SummaryDay.iso
