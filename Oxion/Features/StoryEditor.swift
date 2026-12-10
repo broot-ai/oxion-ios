@@ -577,7 +577,7 @@ struct StoryEditorView: View {
     @ViewBuilder private var bottomBar: some View {
         switch st.mode {
         case .none:
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 circleButton("chevron.left") { onBack() }
                 HStack(spacing: 0) {
                     toolButton("pencil.tip.crop.circle", "Рисунок") { startDraw() }
@@ -595,8 +595,9 @@ struct StoryEditorView: View {
                         Image(systemName: "chevron.right").font(.system(size: 15, weight: .heavy))
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 18).frame(height: 48)
+                    .padding(.horizontal, 15).frame(height: 48)
                     .background(Self.blue, in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .layoutPriority(2)
                 .disabled(exporting)
@@ -645,7 +646,7 @@ struct StoryEditorView: View {
                             .offset(x: -6, y: 5)
                     }
                 }
-                .frame(width: 50, height: 46).contentShape(Rectangle())
+                .frame(width: 44, height: 46).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
