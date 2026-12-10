@@ -41,6 +41,30 @@ private struct StoryEditDemo: View {
     }
 }
 
+private struct IslandDemo: View {
+    let p: CGFloat
+    @State private var ctrl = OXIONProfileScrollController()
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+            VStack(spacing: 10) {
+                Text("progress \(Int(p * 100))%").font(.headline).padding(.top, 260)
+                ForEach(0..<6, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)).frame(height: 50)
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .oxionIslandMorph(ctrl, url: nil, name: "Oxion", enabled: true)
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let i = ctrl.island else { return }
+            let w = ctrl.screen.width
+            ctrl.slot = CGRect(x: (w - 92) / 2, y: i.maxY + ctrl.config.travel * (1 - p), width: 92, height: 92)
+        }
+    }
+}
+
 private struct DemoShotView: View {
     let kind: String
     @Environment(AppModel.self) private var model
@@ -67,6 +91,7 @@ private struct DemoShotView: View {
                             .frame(height: 520).padding(.horizontal, 8).padding(.bottom, 6)
                     }
                 case "story", "story_moved": StoryEditDemo(moved: kind == "story_moved")
+                case "island_0", "island_40", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()

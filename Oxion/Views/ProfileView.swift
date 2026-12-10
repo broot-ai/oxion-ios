@@ -14,14 +14,23 @@ struct ProfileView: View {
     @State private var avatarStudio = false
     @State private var query = ""
     @FocusState private var searchFocused: Bool
+    /// аватарка ↔ Dynamic Island (Liquid Glass)
+    @State private var morph = OXIONProfileScrollController()
 
     var body: some View {
-        if embedded {
-            content
-        } else {
-            NavigationStack { content }
+        Group {
+            if embedded {
+                content
+            } else {
+                NavigationStack { content }
+            }
         }
+        .oxionIslandMorph(morph, url: API.media(model.me?.photoUrl), name: model.me?.displayName ?? "",
+                          enabled: model.me != nil && query.isEmpty)
     }
+
+    /// на этом iPhone есть островок — аватарку рисует эффект, в шапке остаётся только место под неё
+    private var islandMorph: Bool { morph.island != nil }
 
     private var content: some View {
         // ZStack, а не Group: модификаторы Group применяются к каждой ветке отдельно — строка поиска
@@ -58,25 +67,37 @@ struct ProfileView: View {
             List {
                 if let me = model.me {
                     Section {
-                        HStack(spacing: 16) {
+                        // шапка как в Telegram: аватарка по центру — при прокрутке она «втекает» в Dynamic Island
+                        VStack(spacing: 6) {
                             Button { avatarStudio = true } label: {
-                                Avatar(url: API.media(me.photoUrl), name: me.displayName, size: 72)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        Image(systemName: "face.smiling.inverse")
-                                            .font(.system(size: 13, weight: .bold))
-                                            .foregroundStyle(Color.onLime)
-                                            .frame(width: 26, height: 26)
-                                            .background(Color.lime, in: Circle())
-                                            .overlay(Circle().stroke(Color.oxBg, lineWidth: 2))
+                                Group {
+                                    if islandMorph {
+                                        Color.clear.frame(width: morph.config.avatarSize, height: morph.config.avatarSize)
+                                    } else {
+                                        OXIONAvatarGlass(url: API.media(me.photoUrl), name: me.displayName, size: morph.config.avatarSize)
                                     }
+                                }
+                                .contentShape(Circle())
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { morph.slot = $0 }
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "face.smiling.inverse")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(Color.onLime)
+                                        .frame(width: 26, height: 26)
+                                        .background(Color.lime, in: Circle())
+                                        .overlay(Circle().stroke(Color.oxBg, lineWidth: 2))
+                                        .opacity(Double(1 - min(1, morph.progress * 2.5)))
+                                }
                             }
                             .buttonStyle(.plain)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(me.displayName)
-                                    .font(.title2.bold())
+                            .accessibilityLabel("Аватарка")
+                            Text(me.displayName)
+                                .font(.title2.bold())
+                                .multilineTextAlignment(.center)
+                                .padding(.top, 4)
+                            HStack(spacing: 8) {
                                 if let u = me.username, !u.isEmpty {
-                                    Text("@\(u)")
-                                        .foregroundStyle(.secondary)
+                                    Text("@\(u)").foregroundStyle(.secondary)
                                 }
                                 Text(me.mode == "trainer" ? "Тренер" : "Клиент")
                                     .font(.caption.weight(.semibold))
@@ -84,9 +105,10 @@ struct ProfileView: View {
                                     .padding(.vertical, 4)
                                     .glassEffect(.regular.tint(Color.lime.opacity(0.3)), in: .capsule)
                             }
-                            Spacer()
                         }
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
+                        .listRowBackground(Color.clear)
                         NavigationLink { EditMyProfileView() } label: {
                             Label("Изменить мой профиль", systemImage: "person.crop.circle.badge.pencil")
                                 .font(.headline)
