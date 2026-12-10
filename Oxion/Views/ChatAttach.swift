@@ -106,6 +106,8 @@ struct ChatAttachSheet: View {
     /// собеседник в личном чате — ему можно подарить Premium
     var giftTo: Peer? = nil
     var onGift: () -> Void = {}
+    /// камера открывается карточкой прямо в чате (лист при этом закрывается)
+    var onCamera: (() -> Void)? = nil
     var onSent: (Message) -> Void
 
     enum Tab: String, CaseIterable { case gallery, gift, cards, location
@@ -232,7 +234,7 @@ struct ChatAttachSheet: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
-                    Button { camera = true } label: {
+                    Button { openCamera() } label: {
                         ZStack {
                             Color.black
                             Image(systemName: "camera.fill").font(.title).foregroundStyle(.white)
@@ -314,7 +316,7 @@ struct ChatAttachSheet: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Button { Haptic.tap(); camera = true } label: {
+                    Button { Haptic.tap(); openCamera() } label: {
                         VStack(spacing: 3) {
                             Image(systemName: "camera.fill").font(.system(size: 19, weight: .semibold))
                             Text("Камера").font(.caption2.weight(.semibold))
@@ -331,6 +333,12 @@ struct ChatAttachSheet: View {
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+
+    private func openCamera() {
+        guard let onCamera else { camera = true; return }
+        dismiss()
+        onCamera()
     }
 
     // MARK: отправка

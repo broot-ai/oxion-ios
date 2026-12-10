@@ -36,6 +36,12 @@ private struct DemoShotView: View {
                 case "contacts": NavigationStack { ContactsSyncView() }
                 case "settings_hub": NavigationStack { AppSettingsHubView() }
                 case "notice": VStack { AppNoticeBanner(notice: AppNotice(id: 1, text: "Технические работы сегодня в 23:00 — до 15 минут", tint: "blue", link: nil)) {}; Spacer() }.padding()
+                case "cam", "cam_more":
+                    ZStack(alignment: .bottom) {
+                        Color(.systemBackground).ignoresSafeArea()
+                        ChatCameraCard(onClose: {}, onSend: { _ in }, startExpanded: kind == "cam_more")
+                            .frame(height: 520).padding(.horizontal, 8).padding(.bottom, 6)
+                    }
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()

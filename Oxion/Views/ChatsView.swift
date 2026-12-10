@@ -615,6 +615,7 @@ struct ChatView: View {
     @State private var photoPick: PhotosPickerItem?
     @State private var loaded = false
     @State private var attaching = false
+    @State private var inlineCamera = false
     @State private var protect: ChatProtect?
     @State private var protectBusy = false
     @State private var focused = false
@@ -930,10 +931,39 @@ struct ChatView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(.hidden, for: .tabBar)
+        .overlay {
+            if inlineCamera {
+                ZStack(alignment: .bottom) {
+                    // тап мимо карточки — закрыть
+                    Color.black.opacity(0.001).ignoresSafeArea()
+                        .onTapGesture { withAnimation(.spring(duration: 0.4)) { inlineCamera = false } }
+                    GeometryReader { g in
+                        ChatCameraCard(onClose: {
+                            withAnimation(.spring(duration: 0.4)) { inlineCamera = false }
+                        }, onSend: { imgs in
+                            withAnimation(.spring(duration: 0.4)) { inlineCamera = false }
+                            Task { await sendCameraImages(imgs) }
+                        })
+                        .frame(height: min(g.size.height * 0.62, 560))
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(10)
+            }
+        }
         .sheet(isPresented: $attaching) {
             ChatAttachSheet(chatId: chatId, replyTo: replyTo?.id,
                             giftTo: peer?.group == nil ? peer : nil,
-                            onGift: { Task { await load(initial: false) } }) { m in
+                            onGift: { Task { await load(initial: false) } },
+                            onCamera: {
+                                Task {
+                                    try? await Task.sleep(for: .seconds(0.3))
+                                    withAnimation(.spring(duration: 0.5, bounce: 0.18)) { inlineCamera = true }
+                                }
+                            }) { m in
                 replyTo = nil
                 withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
                     if !messages.contains(where: { $0.id == m.id }) { messages.append(m) }
@@ -1320,6 +1350,27 @@ struct ChatView: View {
             ChatWallpaper.shared.bump()
         } catch { errorText = error.localizedDescription }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// снимки из камеры в чате (фото или страницы скана)
+    private func sendCameraImages(_ imgs: [UIImage]) async {
+        sending = true
+        defer { sending = false }
+        do {
+            for (i, img) in imgs.enumerated() {
+                guard let jpg = API.jpeg(img) else { continue }
+                var fields: [String: String] = [:]
+                if i == 0, let r = replyTo { fields["reply_to"] = String(r.id) }
+                let m: Message = try await API.upload("/chats/\(chatId)/messages", fields: fields, data: jpg)
+                withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
+                    if !messages.contains(where: { $0.id == m.id }) { messages.append(m) }
+                }
+            }
+            replyTo = nil
+            OxSound.play(.sent)
+        } catch {
+            errorText = error.localizedDescription
+        }
     }
 
     private func sendPhoto() async {
