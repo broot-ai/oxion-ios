@@ -15,7 +15,7 @@ struct OXIONMorphConfiguration {
     /// на сколько точек капсула меньше системного островка с каждой стороны
     var islandInset: CGFloat = 1.2
     /// максимальная ширина «перемычки» smooth-min
-    var maxSmooth: CGFloat = 26
+    var maxSmooth: CGFloat = 30
 
     /// Где островок на этом iPhone (в точках экрана). nil — островка нет (вырез или кнопка «Домой»).
     static func islandRect(safeTop: CGFloat, screenWidth: CGFloat) -> CGRect? {
@@ -55,14 +55,17 @@ final class OXIONProfileScrollController {
         let r0 = slot.width / 2
         let rMid = island.height * 0.62
         let r = mix(r0, rMid, p1) * (1 - 0.82 * p2)
-        // по Y — со шапкой, но не выше центра островка; ближе к концу притягивается к нему
+        // по Y — со шапкой, но заранее подтягивается: к p≈0.6 верх капли касается низа островка (появляется перемычка),
+        // во второй фазе центр уходит в центр островка
         let follow = max(slot.midY, island.midY)
-        let y = mix(follow, island.midY, p2 * 0.9 + p1 * 0.15)
+        let touch = island.maxY + r - 3
+        let y1 = min(follow, mix(follow, touch, smooth(min(1, p / 0.6))))
+        let y = mix(y1, island.midY, p2)
         return (CGPoint(x: island.midX, y: y), r)
     }
 
     /// гладкость перемычки: растёт, пока формы сближаются
-    var smoothK: CGFloat { config.maxSmooth * smooth(min(1, progress / 0.55)) }
+    var smoothK: CGFloat { config.maxSmooth * smooth(min(1, max(0, progress - 0.2) / 0.45)) }
     /// фото «уходит» в стекло
     var darkness: CGFloat { smooth(max(0, (progress - 0.35) / 0.55)) }
 

@@ -379,11 +379,11 @@ struct ChatSummarySheet: View {
     private func noteRow(_ n: ChatSummary.Note) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(n.text).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            Text([n.by, SummaryDay.short(n.day)].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Text([n.by, SummaryDay.short(n.day)].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
                 jumpButton(n.msg)
+                Spacer()
                 ShareURLButton(kind: "note", id: n.msg, message: "Заметка из OXION") {
                     Image(systemName: "square.and.arrow.up").font(.caption.weight(.semibold))
                         .frame(width: 28, height: 26)
@@ -401,6 +401,7 @@ struct ChatSummarySheet: View {
         Button { jump(m) } label: {
             Label("Показать в чате", systemImage: "arrow.turn.down.right")
                 .font(.caption.weight(.semibold))
+                .lineLimit(1).fixedSize()
                 .padding(.horizontal, 9).frame(height: 26)
                 .background(Color.primary.opacity(0.08), in: Capsule())
         }
@@ -435,13 +436,21 @@ struct ChatSummarySheet: View {
                     .opacity(e.matched == true ? 1 : 0.6)
                 }
             }
-            HStack(spacing: 8) {
+            // кнопки не обрезаются: если в строку не влезают — встают друг под другом
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { workoutButtons(w, idx: idx, sid: sid) }
+                VStack(alignment: .leading, spacing: 8) { workoutButtons(w, idx: idx, sid: sid) }
+            }
+        }
+    }
+
+    @ViewBuilder private func workoutButtons(_ w: ChatSummary.Workout, idx: Int, sid: Int?) -> some View {
                 if let sid {
                     Button { Task { await addWorkout(sid: sid, idx: idx) } } label: {
                         HStack(spacing: 6) {
                             if adding.contains(idx) { ProgressView().controlSize(.small).tint(Color.onLime) }
                             else { Image(systemName: added[idx] != nil ? "checkmark" : "plus") }
-                            Text(added[idx] != nil ? "В дневнике" : "Добавить в дневник")
+                            Text(added[idx] != nil ? "В дневнике" : "Добавить в дневник").lineLimit(1).fixedSize()
                         }
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).frame(height: 36)
@@ -452,8 +461,6 @@ struct ChatSummarySheet: View {
                     .disabled(adding.contains(idx) || added[idx] != nil || !w.exercises.contains { $0.matched == true })
                 }
                 if let m = w.msg { jumpButton(m) }
-            }
-        }
     }
 
     private func num(_ v: Double?) -> String {

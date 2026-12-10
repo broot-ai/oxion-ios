@@ -46,11 +46,11 @@ private struct IslandDemo: View {
     @State private var ctrl = OXIONProfileScrollController()
     var body: some View {
         ZStack(alignment: .top) {
-            Color(.systemGroupedBackground).ignoresSafeArea()
+            Color(white: 0.94).ignoresSafeArea()
             VStack(spacing: 10) {
-                Text("progress \(Int(p * 100))%").font(.headline).padding(.top, 260)
+                Text("progress \(Int(p * 100))%").font(.headline).foregroundStyle(.black).padding(.top, 260)
                 ForEach(0..<6, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)).frame(height: 50)
+                    RoundedRectangle(cornerRadius: 14).fill(Color.white).frame(height: 50)
                 }
             }
             .padding(.horizontal, 16)
@@ -92,7 +92,7 @@ private struct DemoShotView: View {
                             .frame(height: 520).padding(.horizontal, 8).padding(.bottom, 6)
                     }
                 case "story", "story_moved": StoryEditDemo(moved: kind == "story_moved")
-                case "island_0", "island_40", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
+                case "island_0", "island_40", "island_55", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
                 case "summary": ChatSummarySheet(chatId: 1, title: "Максим", demo: Self.summary)
                 case "summary_days": SummaryCalendarSheet(chatId: 1, onPick: { _ in }, demoDays: Self.calDays)
                 case "splash": SplashView()
