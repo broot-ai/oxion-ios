@@ -30,6 +30,24 @@ struct ChatPeerProfileView: View {
     let shieldLockedByPeer: Bool
     var onCall: (Bool) -> Void
     var onToggleShield: () -> Void
+    /// «Мой профиль» из настроек: без кнопок звонка, с «Изм.», историями и балансом
+    var isSelf = false
+
+    /// свой профиль — тот же экран, что и профиль собеседника
+    static func mine(_ me: Me) -> ChatPeerProfileView {
+        ChatPeerProfileView(peer: Peer(id: me.id, name: me.displayName, photo: me.photoUrl, trainer: me.mode == "trainer",
+                                       lastSeen: Date().timeIntervalSince1970 * 1000),
+                            chatId: 0, messages: [], shielded: false, shieldLockedByPeer: false,
+                            onCall: { _ in }, onToggleShield: {}, isSelf: true)
+    }
+
+    @Environment(AppModel.self) private var model
+    @State private var stories = StoriesStore.shared
+    @State private var editSheet = false
+    @State private var showCard = false
+    @State private var showCoins = false
+    @State private var composeStory = false
+    @State private var storyViewer: StoryViewerStart?
 
     @Environment(ChatsStore.self) private var chats
     @State private var user: FUser?
@@ -42,14 +60,16 @@ struct ChatPeerProfileView: View {
     @State private var showCollectible = false
 
     private var chatItem: ChatItem? { chats.items.first { $0.id == chatId } }
-    private var photos: [String] { messages.compactMap { $0.deleted == true ? nil : $0.photo } }
+    private var photos: [String] {
+        isSelf ? posts.flatMap { $0.post.photos ?? [] }.reversed() : messages.compactMap { $0.deleted == true ? nil : $0.photo }
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 header
-                actions.padding(.top, 14)
-                info.padding(.top, 14)
+                if !isSelf { actions.padding(.top, 14) }
+                info.padding(.top, isSelf ? 18 : 14)
                 tabs.padding(.top, 18)
                 tabContent.padding(.top, 10)
             }
@@ -61,6 +81,25 @@ struct ChatPeerProfileView: View {
         .toolbar(.hidden, for: .tabBar)
         .oxionIslandMorph(morph, url: API.media(peer.photo ?? user?.photo), name: peer.name ?? "", enabled: true)
         .sheet(isPresented: $showCollectible) { if let c = collectible { CollectibleSheet(info: c) } }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(isSelf ? (model.me?.displayName ?? "") : (peer.name ?? ""))
+                    .font(.headline)
+                    .opacity(Double(min(1, max(0, (morph.progress - 0.75) / 0.2))))
+            }
+            if isSelf {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { composeStory = true } label: { Image(systemName: "plus.circle.dashed").accessibilityLabel("Новая история") }
+                    Button("Изм.") { editSheet = true }.fontWeight(.semibold)
+                }
+            }
+        }
+        .sheet(isPresented: $editSheet) { NavigationStack { EditMyProfileView(asSheet: true) } }
+        .fullScreenCover(isPresented: $showCard) { MyCardSheet() }
+        .fullScreenCover(isPresented: $composeStory) { StoryComposer() }
+        .fullScreenCover(item: $storyViewer) { StoryViewer(start: $0) }
+        .navigationDestination(isPresented: $showCoins) { CoinsView() }
+        .task { if isSelf && stories.me == nil { await stories.load() } }
         .task(id: user?.username) {
             if let un = user?.username { collectible = await CollectibleCheck.info(un) }
         }
@@ -71,15 +110,18 @@ struct ChatPeerProfileView: View {
     // MARK: шапка
 
     private var header: some View {
-        OXProfileHero(morph: morph, url: API.media(peer.photo ?? user?.photo), name: peer.name ?? "Пользователь",
-                      verified: peer.trainer == true || user?.trainer == true) {
+        OXProfileHero(morph: morph, url: API.media(isSelf ? model.me?.photoUrl : (peer.photo ?? user?.photo)),
+                      name: isSelf ? (model.me?.displayName ?? "") : (peer.name ?? "Пользователь"),
+                      verified: peer.trainer == true || user?.trainer == true,
+                      ring: myRing,
+                      onAvatar: isSelf ? { openMyStories() } : nil) {
             VStack(spacing: 4) {
                 HStack(spacing: 5) {
                     if PeerStatus.online(peer.lastSeen) { Circle().fill(Color.lime).frame(width: 7, height: 7) }
                     Text(PeerStatus.text(peer.lastSeen))
                         .foregroundStyle(PeerStatus.online(peer.lastSeen) ? Color.limeInk : Color.secondary)
                 }
-                if let un = user?.username {
+                if !isSelf, let un = user?.username {
                     Button {
                         if collectible != nil { showCollectible = true }
                         else { UIPasteboard.general.string = "@" + un; Haptic.success(); OxAlert.show(icon: "at", title: "Имя скопировано") }
@@ -100,6 +142,7 @@ struct ChatPeerProfileView: View {
                     .padding(.horizontal, 12).frame(height: 30)
                     .background(Color.lime.opacity(0.22), in: Capsule())
             }
+            if isSelf { CoinBalanceChip { showCoins = true } }
         }
         .padding(.top, 6)
     }
@@ -160,7 +203,58 @@ struct ChatPeerProfileView: View {
 
     // MARK: данные
 
-    private var info: some View {
+    private var myRing: Bool? {
+        guard isSelf, let g = stories.me, !g.stories.isEmpty else { return nil }
+        return g.stories.contains { $0.seen != true }
+    }
+
+    private func openMyStories() {
+        if let g = stories.me, !g.stories.isEmpty { storyViewer = StoryViewerStart(groups: [g], index: 0) }
+        else { composeStory = true }
+    }
+
+    @ViewBuilder private var info: some View {
+        if isSelf { selfInfo } else { peerInfo }
+    }
+
+    /// как в Telegram: имя пользователя с QR-кодом, «о себе», город
+    private var selfInfo: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let un = model.me?.username, !un.isEmpty {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("имя пользователя").font(.caption).foregroundStyle(Color.oxHint)
+                        Text("@" + un).font(.body).foregroundStyle(Color.limeInk)
+                    }
+                    Spacer()
+                    Button { showCard = true } label: {
+                        Image(systemName: "qrcode").font(.title3).foregroundStyle(Color.limeInk).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("QR-код")
+                }
+                .padding(.horizontal, 16).padding(.vertical, 6)
+                Divider().padding(.leading, 16)
+            }
+            if let b = model.me?.bio, !b.isEmpty {
+                infoRow("о себе", b)
+                Divider().padding(.leading, 16)
+            }
+            if let c = model.me?.city, !c.isEmpty { infoRow("город", c) }
+            if (model.me?.bio ?? "").isEmpty && (model.me?.city ?? "").isEmpty && (model.me?.username ?? "").isEmpty {
+                Button { editSheet = true } label: {
+                    Text("Добавить имя пользователя и «О себе»").foregroundStyle(Color.limeInk)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .oxCardBG(20)
+        .padding(.horizontal, 12)
+    }
+
+    private var peerInfo: some View {
         VStack(alignment: .leading, spacing: 0) {
             if peer.trainer == true || user?.trainer == true {
                 infoRow("роль", "Тренер OXION", accent: true)
@@ -240,7 +334,7 @@ struct ChatPeerProfileView: View {
             }
         } else {
             if photos.isEmpty {
-                Text("Фото из переписки появятся здесь").foregroundStyle(Color.oxHint).padding(.top, 30)
+                Text(isSelf ? "Фото из публикаций появятся здесь" : "Фото из переписки появятся здесь").foregroundStyle(Color.oxHint).padding(.top, 30)
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
                     ForEach(photos.reversed(), id: \.self) { p in

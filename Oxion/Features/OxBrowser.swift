@@ -181,6 +181,10 @@ final class OxBrowser: NSObject, WKNavigationDelegate, WKUIDelegate {
         cfg.userContentController = ucc
         cfg.websiteDataStore = .default()
         let wv = WKWebView(frame: .zero, configuration: cfg)
+        // до загрузки страницы браузер прозрачный (цвет приложения), а не белый
+        wv.isOpaque = false
+        wv.backgroundColor = UIColor(Color.oxBg)
+        wv.scrollView.backgroundColor = UIColor(Color.oxBg)
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.allowsBackForwardNavigationGestures = true
@@ -413,12 +417,7 @@ struct BrowserMiniBar: View {
         .background(Color(.secondarySystemBackground))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
         .overlay(alignment: .top) {
-            if b.loading {
-                GeometryReader { g in
-                    Capsule().fill(Color.lime).frame(width: g.size.width * max(0.05, b.progress), height: 2.5)
-                }
-                .frame(height: 2.5)
-            }
+            OxLoadBar(active: b.loading, real: b.progress)
         }
     }
 }
@@ -584,17 +583,9 @@ struct BrowserPanel: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .overlay(alignment: .bottomLeading) {
                     // синяя полоска загрузки по низу адресной строки
-                    if b.loading {
-                        GeometryReader { g in
-                            Capsule().fill(Color.lime)
-                                .frame(width: max(14, (g.size.width - 40) * b.progress), height: 2.5)
-                                .animation(.smooth(duration: 0.2), value: b.progress)
-                        }
-                        .frame(height: 2.5)
-                        .padding(.leading, 20)
+                    OxLoadBar(active: b.loading, real: b.progress)
+                        .padding(.horizontal, 20)
                         .padding(.bottom, 1)
-                        .transition(.opacity)
-                    }
                 }
                 menu
             }

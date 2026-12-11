@@ -136,7 +136,7 @@ struct FeedView: View {
                     }
 
                     if store.loading {
-                        ProgressView().frame(maxWidth: .infinity).padding(24)
+                        FeedSkeleton(count: store.items.isEmpty ? 3 : 1).transition(.opacity)
                     } else if store.items.isEmpty && store.errorText == nil {
                         ContentUnavailableView(
                             store.noCity ? "Город не выбран" : (store.tab == "following" ? "Здесь будут ваши подписки" : "Пока пусто"),
@@ -952,7 +952,7 @@ struct TopicFeedView: View {
                                onCompose: { compose = $0 })
                     Divider().overlay(Color.primary.opacity(0.06))
                 }
-                if store.loading { ProgressView().padding() }
+                if store.loading { FeedSkeleton(count: store.items.isEmpty ? 3 : 1).transition(.opacity) }
                 else if store.items.isEmpty {
                     ContentUnavailableView("В теме пока пусто", systemImage: "number", description: Text("Станьте первым"))
                 }

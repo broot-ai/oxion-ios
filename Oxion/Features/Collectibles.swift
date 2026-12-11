@@ -521,3 +521,16 @@ struct AdminCollectiblesView: View {
         } catch { OxAlert.error(error.localizedDescription) }
     }
 }
+
+
+/// Просто число монет (для строки «Монеты» в настройках)
+struct CoinBalanceText: View {
+    @State private var balance: Int?
+    var body: some View {
+        Text(balance.map(Coins.fmt) ?? " ").foregroundStyle(.secondary).monospacedDigit()
+            .task {
+                struct R: Decodable { let balance: Int }
+                if let r: R = try? await API.call("/coins") { balance = r.balance }
+            }
+    }
+}

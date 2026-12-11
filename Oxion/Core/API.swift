@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Observation
 
 struct APIError: LocalizedError {
     let message: String
@@ -74,6 +75,12 @@ enum API {
         for (k, v) in fields {
             b.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8))
         }
+        // крошечная копия фото (32 px): в ленте и чатах её показывают размытой, пока грузится оригинал
+        if mime.hasPrefix("image/"), let lq = lqip(data) {
+            b.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"lqip\"; filename=\"lq.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
+            b.append(lq)
+            b.append(Data("\r\n".utf8))
+        }
         b.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(fileField)\"; filename=\"\(filename)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
         b.append(data)
         b.append(Data("\r\n--\(boundary)--\r\n".utf8))
@@ -81,7 +88,27 @@ enum API {
         return try await send(req)
     }
 
+    /// 32 px JPEG ≈ 1 КБ
+    static func lqip(_ data: Data) -> Data? {
+        guard let img = UIImage(data: data), img.size.width > 0 else { return nil }
+        let k = 32 / max(img.size.width, img.size.height)
+        let size = CGSize(width: max(1, (img.size.width * k).rounded()), height: max(1, (img.size.height * k).rounded()))
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        return small.jpegData(compressionQuality: 0.5)
+    }
+
+    /// частые служебные запросы полоску загрузки не показывают
+    private static func quiet(_ req: URLRequest) -> Bool {
+        if req.httpMethod == "GET" { return true }
+        let p = req.url?.path ?? ""
+        return p.range(of: "/(read|typing|seen|views?|ping|presence|like|react|reaction|heartbeat|log|traffic|push|voip|pin)", options: .regularExpression) != nil
+    }
+
     private static func send<T: Decodable>(_ req: URLRequest, consentAsked: Bool = false) async throws -> T {
+        let showBar = !quiet(req)
+        if showBar { await NetActivity.shared.begin() }
+        defer { if showBar { Task { await NetActivity.shared.end() } } }
         let result: (Data, URLResponse)
         do {
             result = try await URLSession.shared.data(for: req)
@@ -135,5 +162,31 @@ enum API {
             image.draw(in: CGRect(origin: .zero, size: target))
         }
         return img.jpegData(compressionQuality: 0.82)
+    }
+}
+
+
+/// Сколько «заметных» запросов сейчас идёт (отправка, сохранение, загрузка файла) — для полоски наверху
+@MainActor @Observable
+final class NetActivity {
+    static let shared = NetActivity()
+    private(set) var count = 0
+    /// полоску показываем, только если запрос идёт дольше 250 мс — быстрые не мигают
+    private(set) var visible = false
+    private var gen = 0
+
+    func begin() {
+        count += 1
+        gen += 1
+        let g = gen
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if count > 0 && g <= gen { visible = true }
+        }
+    }
+
+    func end() {
+        count = max(0, count - 1)
+        if count == 0 { visible = false }
     }
 }

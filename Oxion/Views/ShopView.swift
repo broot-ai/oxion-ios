@@ -80,7 +80,7 @@ struct ShopView: View {
                     if let c = category {
                         section(c.name) {
                             if catLoading {
-                                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+                                GridSkeleton(count: 4).padding(.vertical, 10)
                             } else if catItems.isEmpty {
                                 ContentUnavailableView("Пока пусто", systemImage: "shippingbox", description: Text("В этой категории ещё нет товаров"))
                             } else { productGrid(catItems) }
@@ -102,7 +102,7 @@ struct ShopView: View {
                         }
                     }
                 } else if errorText == nil {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    GridSkeleton().padding(.top, 20)
                 }
             }
             .padding(.vertical, 8)
@@ -622,7 +622,7 @@ struct StoreView: View {
                 .padding(.horizontal, 16)
 
                 if loading {
-                    ProgressView().padding(.top, 40)
+                    GridSkeleton(count: 4).padding(.top, 20)
                 } else if items.isEmpty {
                     ContentUnavailableView("Товаров пока нет", systemImage: "shippingbox")
                 } else {
@@ -932,7 +932,13 @@ struct ProductView: View {
             } else if let e = errorText {
                 ErrorStateView(message: e) { Task { await load() } }.padding(.top, 60)
             } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 100)
+                VStack(alignment: .leading, spacing: 14) {
+                    Bone(h: 320, r: 24)
+                    Bone(w: 220, h: 22)
+                    Bone(w: 90, h: 18)
+                    Bone(h: 12); Bone(h: 12); Bone(w: 200, h: 12)
+                }
+                .padding(16).oxShimmer()
             }
         }
         .background(Color.oxBg)

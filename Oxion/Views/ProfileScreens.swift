@@ -40,7 +40,7 @@ struct LoadingOrError: View {
         if let error {
             ErrorStateView(message: error, retry: retry).padding(.top, 40)
         } else {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+            ListSkeleton()
         }
     }
 }

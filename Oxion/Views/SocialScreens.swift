@@ -312,7 +312,7 @@ struct ActivityView: View {
         .overlay {
             if loaded && items.isEmpty {
                 ContentUnavailableView("Пока тихо", systemImage: "heart", description: Text("Здесь будут лайки, ответы и новые подписчики"))
-            } else if !loaded { ProgressView() }
+            } else if !loaded { ListSkeleton(count: 7).frame(maxHeight: .infinity, alignment: .top) }
         }
         .navigationTitle("Активность")
         .navigationDestination(item: $route) { FeedDestination(route: $0) }

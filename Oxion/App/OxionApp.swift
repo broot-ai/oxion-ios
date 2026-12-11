@@ -36,6 +36,8 @@ enum OxTheme: String, CaseIterable {
     @MainActor static func apply() {
         let style = current.uiStyle
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            // фон окна — цвет приложения: при переходах между экранами больше не мелькает белое
+            for w in scene.windows { w.backgroundColor = UIColor(Color.oxBg) }
             for w in scene.windows where w.overrideUserInterfaceStyle != style {
                 UIView.transition(with: w, duration: 0.3, options: .transitionCrossDissolve) {
                     w.overrideUserInterfaceStyle = style
@@ -70,6 +72,11 @@ struct OxionApp: App {
         WindowGroup {
             DemoSwitch()
                 .environment(model)
+                // полоска загрузки наверху: быстрый старт, медленный конец
+                .overlay(alignment: .top) {
+                    OxLoadBar(active: NetActivity.shared.visible)
+                        .padding(.horizontal, 12)
+                }
                 .modifier(AppTextSize())
                 // первый свайп сверху — приложению: шторка «Устройства» от Dynamic Island
                 .defersSystemGestures(on: .top)

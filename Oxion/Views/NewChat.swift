@@ -758,7 +758,7 @@ struct GroupInfoView: View {
                     } label: { Label(g.isChannel ? "Покинуть канал" : "Покинуть группу", systemImage: "rectangle.portrait.and.arrow.right") }
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                ListSkeleton(count: 5).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
         }
         .navigationTitle(info?.isChannel == true ? "Канал" : "Группа")

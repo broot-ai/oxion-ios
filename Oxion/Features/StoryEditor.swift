@@ -309,7 +309,7 @@ struct StoryEditorView: View {
                 .padding(.bottom, 6)
         }
         .overlay { if st.editing != nil { StoryTextEditor(state: st) } }
-        .overlay { if exporting { ZStack { Color.black.opacity(0.5); ProgressView("Готовим историю…").tint(.white).foregroundStyle(.white) }.ignoresSafeArea() } }
+
         .sheet(isPresented: $stickers) {
             StoryStickerSheet(onPick: { o in st.add(o) },
                               onLink: { linkSheet = true },
@@ -590,9 +590,12 @@ struct StoryEditorView: View {
                 .overlay(Capsule().stroke(.white.opacity(0.08), lineWidth: 1))
                 Spacer(minLength: 0)
                 Button { Task { await finish() } } label: {
-                    HStack(spacing: 5) {
-                        Text("ДАЛЕЕ").font(.system(size: 17, weight: .heavy)).lineLimit(1).fixedSize()
-                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .heavy))
+                    // загрузка прямо в кнопке, без затемнения всего экрана
+                    OxBusyLabel(busy: exporting, tint: .white) {
+                        HStack(spacing: 5) {
+                            Text("ДАЛЕЕ").font(.system(size: 17, weight: .heavy)).lineLimit(1).fixedSize()
+                            Image(systemName: "chevron.right").font(.system(size: 15, weight: .heavy))
+                        }
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 15).frame(height: 48)

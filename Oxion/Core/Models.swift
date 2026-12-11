@@ -437,7 +437,7 @@ struct Message: Decodable, Identifiable {
     let reply: MsgReply?
     let edited: Bool?
     let deleted: Bool?
-    let reactions: [MsgReaction]?
+    var reactions: [MsgReaction]?
     let card: JSONValue?
     var forward: MsgForward? = nil
     var fromId: Int? = nil

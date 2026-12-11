@@ -17,6 +17,11 @@ struct ProfileView: View {
     /// аватарка ↔ Dynamic Island (Liquid Glass)
     @State private var morph = OXIONProfileScrollController()
     @State private var showCoins = false
+    /// поиск по разделам — по кнопке 🔍 сверху, как в Telegram (строка внизу только в режиме поиска)
+    @State private var searchMode = false
+    @State private var editSheet = false
+    @State private var stories = StoriesStore.shared
+    @State private var storyViewer: StoryViewerStart?
 
     var body: some View {
         Group {
@@ -28,6 +33,11 @@ struct ProfileView: View {
         }
         .oxionIslandMorph(morph, url: API.media(model.me?.photoUrl), name: model.me?.displayName ?? "",
                           enabled: model.me != nil && query.isEmpty)
+    }
+
+    private var myRing: Bool? {
+        guard let g = stories.me, !g.stories.isEmpty else { return nil }
+        return g.hasUnseen
     }
 
     /// на этом iPhone есть островок — аватарку рисует эффект, в шапке остаётся только место под неё
@@ -44,8 +54,40 @@ struct ProfileView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: видео, тренер, Face ID…")
+            if searchMode || !query.isEmpty {
+                HStack(spacing: 8) {
+                    OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: видео, тренер, Face ID…")
+                    Button("Отмена") {
+                        query = ""; searchFocused = false
+                        withAnimation(.snappy) { searchMode = false }
+                    }
+                    .padding(.trailing, 14)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .toolbar {
+            // как в Telegram: слева QR, справа поиск и «Изм.»
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showCard = true } label: { Image(systemName: "qrcode").accessibilityLabel("Мой QR-код") }
+            }
+            ToolbarItem(placement: .principal) {
+                // при прокрутке имя становится заголовком
+                Text(model.me?.displayName ?? "")
+                    .font(.headline)
+                    .opacity(Double(min(1, max(0, (morph.progress - 0.75) / 0.2))))
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    withAnimation(.snappy) { searchMode = true }
+                    Task { try? await Task.sleep(for: .milliseconds(150)); searchFocused = true }
+                } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Поиск") }
+                Button("Изм.") { editSheet = true }.fontWeight(.semibold)
+            }
+        }
+        .sheet(isPresented: $editSheet) { NavigationStack { EditMyProfileView(asSheet: true) } }
+        .fullScreenCover(item: $storyViewer) { StoryViewer(start: $0) }
+        .task { if stories.me == nil { await stories.load() } }
             .oxProfileChrome()
             .toolbar(.hidden, for: .tabBar)   // в профиле внизу только строка поиска
             .navigationDestination(isPresented: $showCoins) { CoinsView() }
@@ -71,34 +113,42 @@ struct ProfileView: View {
                     Section {
                         // шапка как в Telegram: аватарка по центру — при прокрутке она «втекает» в Dynamic Island
                         OXProfileHero(morph: morph, url: API.media(me.photoUrl), name: me.displayName,
-                                      badge: "face.smiling.inverse", onAvatar: { avatarStudio = true }) {
-                            if let u = me.username, !u.isEmpty {
-                                Text("@\(u)").foregroundStyle(Color.limeInk)
-                            }
-                        } chips: {
-                            Text(me.mode == "trainer" ? "Тренер" : "Клиент")
-                                .font(.footnote.weight(.semibold))
-                                .padding(.horizontal, 12).frame(height: 30)
-                                .background(Color.lime.opacity(0.22), in: Capsule())
-                            // баланс монет OXION, как «Balance» в профиле Telegram
-                            CoinBalanceChip { showCoins = true }
-                        }
-                        .padding(.bottom, 10)
+                                      ring: myRing,
+                                      onAvatar: {
+                                          if let g = stories.me, !g.stories.isEmpty { storyViewer = StoryViewerStart(groups: [g], index: 0) }
+                                          else { avatarStudio = true }
+                                      }) {
+                            Text([me.phone.map { EditMyProfileView.prettyPhone($0) }, me.username.flatMap { $0.isEmpty ? nil : "@" + $0 }]
+                                    .compactMap { $0 }.joined(separator: " • "))
+                                .foregroundStyle(.secondary)
+                        } chips: { EmptyView() }
+                        .padding(.bottom, 6)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                     }
                     Section {
-                        NavigationLink { EditMyProfileView() } label: {
-                            Label("Изменить мой профиль", systemImage: "person.crop.circle.badge.pencil")
-                                .font(.headline)
-                                .foregroundStyle(Color.limeInk)
+                        Button { avatarStudio = true } label: { row("Изменить фотографию", "camera.fill", Color(hex: 0x3478F6)) }
+                        nav("Твой статус", "circle.hexagongrid.fill", Color(hex: 0x3FD6C9)) { StatusView() }
+                    }
+                    Section {
+                        nav("Мой профиль", "person.crop.circle.fill", Color(hex: 0xFF3B30)) { ChatPeerProfileView.mine(me) }
+                        Button { showCoins = true } label: {
+                            HStack(spacing: 14) {
+                                OxRowIcon(icon: "flame.fill", tint: Color(hex: 0x8FD61C))
+                                Text("Монеты").foregroundStyle(.primary)
+                                Text("НОВОЕ").font(.caption2.weight(.heavy)).foregroundStyle(.white)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(Color(hex: 0x3478F6), in: RoundedRectangle(cornerRadius: 5))
+                                Spacer()
+                                CoinBalanceText()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
                         }
                     }
                 }
 
                 Section("Тренировки") {
-                    nav("Твой статус", "circle.hexagongrid.fill", Color(hex: 0x3FD6C9)) { StatusView() }
                     nav("План на 4 недели", "calendar.badge.plus", Color.lime) { ProgramBuilderView() }
                     nav("Прогресс тела", "chart.line.uptrend.xyaxis", Color.lime) { ProgressHubView() }
                     nav("Цели", "target", Color(hex: 0xFF5A4E)) { GoalsView() }

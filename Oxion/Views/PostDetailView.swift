@@ -44,7 +44,7 @@ struct PostDetailView: View {
                 } else if let e = errorText {
                     ErrorStateView(message: e) { Task { await load() } }.padding(.top, 60)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    FeedSkeleton(count: 2)
                 }
             }
             .padding(.bottom, 90)

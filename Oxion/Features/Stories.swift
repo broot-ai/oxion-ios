@@ -677,6 +677,8 @@ struct StoryViewer: View {
                 let r: R = try await API.call("/stories/\(s.id)/like", method: "POST")
                 if groups.indices.contains(gi), let i = groups[gi].stories.firstIndex(where: { $0.id == s.id }) { groups[gi].stories[i].liked = r.liked }
             } catch {
+                // лайк уже закрашен сразу; не получилось — возвращаем как было
+                if groups.indices.contains(gi), let i = groups[gi].stories.firstIndex(where: { $0.id == s.id }) { groups[gi].stories[i].liked = was }
                 OxAlert.error(error.localizedDescription)
             }
         }

@@ -311,6 +311,8 @@ struct OxRemoteImage<Placeholder: View>: View {
     @State private var waiting = false
     @State private var sensitive = false
     @State private var revealed = false
+    /// крошечная копия (32 px) — размытой стоит на месте фото, пока грузится оригинал
+    @State private var lq: UIImage?
 
     var body: some View {
         // из памяти — сразу, без мигания заглушки (фото — только если уже проверено на откровенность)
@@ -333,7 +335,15 @@ struct OxRemoteImage<Placeholder: View>: View {
                     .transition(.opacity)
                 }
             } else {
-                placeholder()
+                if let lq {
+                    // сначала размытое фото, потом чёткое
+                    Image(uiImage: lq).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
+                        .blur(radius: 16, opaque: !fit)
+                        .scaleEffect(1.06)
+                        .transition(.opacity)
+                } else {
+                    placeholder()
+                }
                 if waiting {
                     Button {
                         waiting = false
@@ -374,6 +384,7 @@ struct OxRemoteImage<Placeholder: View>: View {
             if img !== c { img = c }
             return
         }
+        if gated { Task { await loadLQ(url) } }
         if gated && !force && !MediaLoader.autoPhotos {
             // уже скачанное раньше показываем и без автозагрузки
             if let i = await MediaLoader.shared.load(url, maxPixel: maxPixel, cacheOnly: true) {
@@ -390,6 +401,25 @@ struct OxRemoteImage<Placeholder: View>: View {
             withAnimation(.easeOut(duration: gated ? 0.45 : 0.25)) { img = i }
         }
     }
+
+    /// …/media/key.jpg → …/media/key.jpg.lq (её сохраняет сервер при загрузке фото из приложения)
+    private func loadLQ(_ url: URL) async {
+        guard lq == nil, url.path.contains("/media/"), !url.path.hasSuffix(".lq") else { return }
+        let u = URL(string: url.absoluteString + ".lq")!
+        guard !LQIPMiss.has(u) else { return }
+        if let i = await MediaLoader.shared.load(u, maxPixel: 64) {
+            if img == nil, !(gated && SensitiveGuard.shared.cached(url) == true) { withAnimation(.easeOut(duration: 0.15)) { lq = i } }
+        } else {
+            LQIPMiss.add(u)
+        }
+    }
+}
+
+/// у старых фото крошечной копии нет — второй раз не спрашиваем
+@MainActor enum LQIPMiss {
+    private static var set = Set<URL>()
+    static func has(_ u: URL) -> Bool { set.contains(u) }
+    static func add(_ u: URL) { if set.count > 4000 { set.removeAll() }; set.insert(u) }
 }
 
 // MARK: - Данные и память

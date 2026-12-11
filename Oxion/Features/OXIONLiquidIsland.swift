@@ -227,6 +227,8 @@ struct OXProfileHero<Sub: View, Chips: View>: View {
     let name: String
     var verified: Bool = false
     var badge: String? = nil
+    /// кольцо историй: nil — историй нет, true — есть непросмотренные
+    var ring: Bool? = nil
     var onAvatar: (() -> Void)? = nil
     @ViewBuilder var subtitle: () -> Sub
     @ViewBuilder var chips: () -> Chips
@@ -244,6 +246,13 @@ struct OXProfileHero<Sub: View, Chips: View>: View {
                 .frame(width: morph.config.avatarSize, height: morph.config.avatarSize)
                 .contentShape(Circle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { morph.slot = $0 }
+                .background {
+                    if let ring {
+                        StoryRing(unseen: ring, width: 2.6)
+                            .padding(-6)
+                            .opacity(Double(1 - min(1, morph.progress * 3)))
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if let badge {
                         Image(systemName: badge)

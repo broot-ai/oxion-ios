@@ -230,7 +230,8 @@ struct ChatsView: View {
                     // пусто, как в Telegram: живой цыплёнок и большая кнопка «Новое сообщение»
                     EmptyChatsView { newChat = true }
                 } else if !store.loaded {
-                    ProgressView()
+                    ChatListSkeleton()
+                        .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
             .navigationTitle("Чаты")
@@ -686,7 +687,7 @@ struct ChatView: View {
             ScrollView {
                 LazyVStack(spacing: 4) {
                     if !loaded {
-                        ProgressView().padding(.top, 40)
+                        MessagesSkeleton()
                     } else if messages.isEmpty {
                         Text("Напишите первое сообщение")
                             .foregroundStyle(.secondary)
@@ -1451,12 +1452,27 @@ struct ChatView: View {
         }
     }
 
+    /// реакция ставится сразу, сервер подтверждает потом; ошибка — откатываем
     private func react(_ m: Message, _ emoji: String) async {
+        var rs = m.reactions ?? []
+        let prev = rs.first { $0.mine == true }?.emoji
+        if let p = prev, let i = rs.firstIndex(where: { $0.emoji == p }) {
+            let n = rs[i].n - 1
+            if n > 0 { rs[i] = MsgReaction(emoji: p, n: n, mine: false) } else { rs.remove(at: i) }
+        }
+        if prev != emoji {
+            if let i = rs.firstIndex(where: { $0.emoji == emoji }) { rs[i] = MsgReaction(emoji: emoji, n: rs[i].n + 1, mine: true) }
+            else { rs.append(MsgReaction(emoji: emoji, n: 1, mine: true)) }
+        }
+        var optimistic = m
+        optimistic.reactions = rs
+        withAnimation(.spring(duration: 0.3, bounce: 0.35)) { replace(optimistic) }
+        Haptic.tap()
         do {
             let upd: Message = try await API.call("/messages/\(m.id)/react", method: "POST", body: ["emoji": emoji])
             replace(upd)
-            Haptic.tap()
         } catch {
+            withAnimation { replace(m) }
             errorText = error.localizedDescription
         }
     }

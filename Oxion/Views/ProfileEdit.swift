@@ -22,6 +22,8 @@ struct EditMyProfileView: View {
     @State private var avatarStudio = false
     @State private var showCard = false
     @FocusState private var focus: Field?
+    /// открыт листом по «Изм.»: сверху всегда ✕ и ✓, как в Telegram
+    var asSheet = false
 
     enum Field { case first, last, bio }
 
@@ -129,16 +131,24 @@ struct EditMyProfileView: View {
         .navigationTitle("Мой профиль")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if dirty {
+            if dirty || asSheet {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await save() } } label: {
-                        if saving { ProgressView() } else { Image(systemName: "checkmark") }
+                    Button {
+                        Task {
+                            let ok = dirty ? await save() : true
+                            if asSheet && ok { dismiss() }
+                        }
+                    } label: {
+                        // загрузка прямо в кнопке
+                        OxBusyLabel(busy: saving, tint: .white) { Image(systemName: "checkmark") }
                     }
                     .buttonStyle(.glassProminent)
-                    .disabled(saving || newName.count < 2)
+                    .disabled(saving || (dirty && newName.count < 2))
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { fill(force: true); focus = nil } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    Button {
+                        if asSheet { dismiss() } else { fill(force: true); focus = nil }
+                    } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
                 }
             }
         }
@@ -166,7 +176,8 @@ struct EditMyProfileView: View {
         loadedFrom = me.id
     }
 
-    private func save() async {
+    @discardableResult
+    private func save() async -> Bool {
         saving = true
         defer { saving = false }
         var body: [String: Any] = [:]
@@ -179,9 +190,11 @@ struct EditMyProfileView: View {
             Haptic.success()
             await model.loadMe()
             fill(force: true)
+            return true
         } catch {
             Haptic.error()
             OxAlert.error(error.localizedDescription)
+            return false
         }
     }
 

@@ -331,7 +331,7 @@ struct TrainersView: View {
             }
         }
         if store.loading {
-            ProgressView().frame(maxWidth: .infinity).padding(24)
+            CardsSkeleton(count: store.items.isEmpty ? 4 : 1).padding(.top, 8)
         } else if store.items.isEmpty && store.errorText == nil {
             ContentUnavailableView {
                 Label("Тренеров не нашлось", systemImage: "figure.strengthtraining.traditional")
@@ -660,8 +660,9 @@ struct TrainerDetailView: View {
                     Task { await load() }
                 }
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CardsSkeleton(count: 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 20)
             }
         }
         .background(Color.oxBg)
