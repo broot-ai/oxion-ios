@@ -54,7 +54,7 @@ private struct ProfileHeroDemo: View {
                     } chips: {
                         Text("Тренер").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 30)
                             .background(Color.lime.opacity(0.22), in: Capsule())
-                        CoinBalanceChip {}
+                        CoinBalanceChip(preset: 9071) {}
                     }
                     VStack(spacing: 0) {
                         ForEach(["Изменить мой профиль", "Твой статус", "План на 4 недели", "Прогресс тела", "Цели", "Рекорды", "Медали", "Челленджи", "Кардио"], id: \.self) { t in

@@ -428,6 +428,8 @@ struct CoinsView: View {
 
 /// «Баланс: 🪙 1 234 ›» под именем в своём профиле
 struct CoinBalanceChip: View {
+    /// готовое число (демо) — тогда сервер не спрашиваем
+    var preset: Int? = nil
     var onTap: () -> Void
     @State private var balance: Int?
     var body: some View {
@@ -445,6 +447,7 @@ struct CoinBalanceChip: View {
         .buttonStyle(.plain)
         .task {
             struct R: Decodable { let balance: Int }
+            if let preset { balance = preset; return }
             if let r: R = try? await API.call("/coins") { balance = r.balance }
         }
     }
