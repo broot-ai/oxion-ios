@@ -327,7 +327,7 @@ struct OxRemoteImage<Placeholder: View>: View {
                 Image(uiImage: img).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
                     .blur(radius: sensitive && !revealed ? 40 : 0, opaque: !fit)
                     // фото из сети проявляется из размытия, как в Threads
-                    .transition(gated ? AnyTransition(.blurReplace) : .opacity)
+                    .transition(gated ? AnyTransition(BlurReplaceTransition(configuration: .downUp)) : AnyTransition.opacity)
                 if sensitive && !revealed {
                     GeometryReader { g in
                         SensitiveCover(compact: g.size.width < 180 || g.size.height < 160) { revealed = true }
