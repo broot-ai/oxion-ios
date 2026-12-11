@@ -41,6 +41,48 @@ private struct StoryEditDemo: View {
     }
 }
 
+private struct ProfileHeroDemo: View {
+    let y: CGFloat
+    @State private var morph = OXIONProfileScrollController()
+    @State private var pos = ScrollPosition(edge: .top)
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    OXProfileHero(morph: morph, url: nil, name: "Verifure Ai", badge: "face.smiling.inverse", onAvatar: {}) {
+                        Text("@verifure").foregroundStyle(Color.limeInk)
+                    } chips: {
+                        Text("Тренер").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 30)
+                            .background(Color.lime.opacity(0.22), in: Capsule())
+                        CoinBalanceChip {}
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(["Изменить мой профиль", "Твой статус", "План на 4 недели", "Прогресс тела", "Цели", "Рекорды", "Медали", "Челленджи", "Кардио"], id: \.self) { t in
+                            HStack { Text(t); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                                .padding(.horizontal, 16).frame(height: 52)
+                            Divider().padding(.leading, 16)
+                        }
+                    }
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+                    .padding(.horizontal, 16)
+                }
+                .padding(.bottom, 600)
+            }
+            .scrollPosition($pos)
+            .oxionMorphScroll(morph)
+            .background(Color(.systemGroupedBackground))
+            .oxProfileChrome()
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button {} label: { Image(systemName: "chevron.left") } } }
+            .oxionIslandMorph(morph, url: nil, name: "Verifure Ai", enabled: true)
+        }
+        .preferredColorScheme(.light)
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            pos.scrollTo(y: y)
+        }
+    }
+}
+
 private struct IslandDemo: View {
     let p: CGFloat
     @State private var ctrl = OXIONProfileScrollController()
@@ -93,6 +135,7 @@ private struct DemoShotView: View {
                     }
                 case "story", "story_moved": StoryEditDemo(moved: kind == "story_moved")
                 case "island_0", "island_40", "island_55", "island_70", "island_90": IslandDemo(p: CGFloat(Int(kind.dropFirst(7)) ?? 0) / 100)
+                case "prof_0", "prof_40", "prof_70", "prof_110": ProfileHeroDemo(y: CGFloat(Int(kind.dropFirst(5)) ?? 0))
                 case "summary": ChatSummarySheet(chatId: 1, title: "Максим", demo: Self.summary)
                 case "summary_days": SummaryCalendarSheet(chatId: 1, onPick: { _ in }, demoDays: Self.calDays)
                 case "coll": Color.oxBg.ignoresSafeArea().sheet(isPresented: .constant(true)) { CollectibleSheet(info: Self.coll) }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// MARK: - Профиль собеседника из чата (как в Telegram):
-// аватар в шапке переписки «вырастает» в большое фото, назад — сжимается обратно (zoom-переход iOS).
+// MARK: - Профиль собеседника из чата (как в Telegram)
+// Та же шапка, что и в своём профиле: аватарка по центру, при прокрутке «втекает» в Dynamic Island.
 
 enum PeerStatus {
     /// «в сети» / «был(а) в 21:40» / «был(а) 12 нояб.»
@@ -37,6 +37,9 @@ struct ChatPeerProfileView: View {
     @State private var tab = 0
     @State private var searching = false
     @State private var query = ""
+    @State private var morph = OXIONProfileScrollController()
+    @State private var collectible: CollectibleInfo?
+    @State private var showCollectible = false
 
     private var chatItem: ChatItem? { chats.items.first { $0.id == chatId } }
     private var photos: [String] { messages.compactMap { $0.deleted == true ? nil : $0.photo } }
@@ -52,55 +55,53 @@ struct ChatPeerProfileView: View {
             }
             .padding(.bottom, 40)
         }
-        .ignoresSafeArea(edges: .top)
+        .oxionMorphScroll(morph)
         .background(Color.oxBg)
-        .navigationBarTitleDisplayMode(.inline)
+        .oxProfileChrome()
         .toolbar(.hidden, for: .tabBar)
+        .oxionIslandMorph(morph, url: API.media(peer.photo ?? user?.photo), name: peer.name ?? "", enabled: true)
+        .sheet(isPresented: $showCollectible) { if let c = collectible { CollectibleSheet(info: c) } }
+        .task(id: user?.username) {
+            if let un = user?.username { collectible = await CollectibleCheck.info(un) }
+        }
         .sheet(isPresented: $searching) { searchSheet }
         .task { await load() }
     }
 
-    // MARK: большое фото
+    // MARK: шапка
 
     private var header: some View {
-        let h: CGFloat = 430
-        return ZStack(alignment: .bottomLeading) {
-            Group {
-                if let u = API.media(peer.photo ?? user?.photo) {
-                    RemoteImage(url: u)
-                } else {
-                    LinearGradient(colors: [Color.lime.opacity(0.6), Color(hex: 0x1E3A12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        .overlay(Text(String((peer.name ?? "?").prefix(1)).uppercased())
-                            .font(.system(size: 120, weight: .heavy)).foregroundStyle(.white.opacity(0.85)))
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: h)
-            .clipped()
-            // оттянули вниз — фото растягивается вверх; размеры вёрстки не меняются, поэтому ничего не дёргается
-            .visualEffect { c, proxy in
-                let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
-                return c.scaleEffect(y > 0 ? 1 + y / h : 1, anchor: .bottom)
-            }
-            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(peer.name ?? "Пользователь").font(.system(size: 30, weight: .bold))
-                    if peer.trainer == true || user?.trainer == true {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.limeInk)
-                    }
-                }
+        OXProfileHero(morph: morph, url: API.media(peer.photo ?? user?.photo), name: peer.name ?? "Пользователь",
+                      verified: peer.trainer == true || user?.trainer == true) {
+            VStack(spacing: 4) {
                 HStack(spacing: 5) {
                     if PeerStatus.online(peer.lastSeen) { Circle().fill(Color.lime).frame(width: 7, height: 7) }
-                    Text(PeerStatus.text(peer.lastSeen)).font(.subheadline)
-                        .foregroundStyle(PeerStatus.online(peer.lastSeen) ? Color.lime : .white.opacity(0.75))
+                    Text(PeerStatus.text(peer.lastSeen))
+                        .foregroundStyle(PeerStatus.online(peer.lastSeen) ? Color.limeInk : Color.secondary)
+                }
+                if let un = user?.username {
+                    Button {
+                        if collectible != nil { showCollectible = true }
+                        else { UIPasteboard.general.string = "@" + un; Haptic.success(); OxAlert.show(icon: "at", title: "Имя скопировано") }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("@" + un)
+                            if collectible != nil { Image(systemName: "diamond.fill").font(.caption2) }
+                        }
+                        .foregroundStyle(Color.limeInk)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .padding(.bottom, 16)
+        } chips: {
+            if peer.trainer == true || user?.trainer == true {
+                Text("Тренер")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .background(Color.lime.opacity(0.22), in: Capsule())
+            }
         }
-        .frame(height: h)
+        .padding(.top, 6)
     }
 
     // MARK: кнопки как в Telegram

@@ -13,7 +13,7 @@ struct OXIONMorphConfiguration {
     /// с какого расстояния (от верха аватарки до низа островка) начинается слияние
     var travel: CGFloat = 150
     /// на сколько точек капсула меньше системного островка с каждой стороны
-    var islandInset: CGFloat = 1.2
+    var islandInset: CGFloat = 2.5
     /// максимальная ширина «перемычки» smooth-min
     var maxSmooth: CGFloat = 30
 
@@ -38,11 +38,20 @@ final class OXIONProfileScrollController {
     var screen: CGSize = .zero
 
     /// 0 — аватарка на месте, 1 — полностью ушла в островок
+    /// прокрутка от верха (0 — в самом верху, меньше 0 — оттянули вниз)
+    var scrollOffset: CGFloat = 0
+
+    /// Прогресс считаем от прокрутки, а не от расстояния до островка: в покое он строго 0,
+    /// а 1 — когда верх аватарки дошёл до низа островка. Так шапка в покое всегда «целая».
     var progress: CGFloat {
         guard let island, slot.height > 0 else { return 0 }
-        let gap = slot.minY - island.maxY
-        return min(1, max(0, 1 - gap / config.travel))
+        let restTop = slot.minY + scrollOffset
+        let dist = max(40, restTop - island.maxY + slot.height * 0.35)
+        return min(1, max(0, scrollOffset / dist))
     }
+
+    /// в самом конце всё гаснет — системный островок закрывает своё место, ничего не выпирает
+    var fade: CGFloat { 1 - smooth(max(0, (progress - 0.88) / 0.12)) }
 
     /// круг аватарки на этом шаге: центр и радиус
     func avatarCircle() -> (center: CGPoint, radius: CGFloat) {
@@ -53,8 +62,9 @@ final class OXIONProfileScrollController {
         let p1 = smooth(min(1, p / 0.7))
         let p2 = smooth(max(0, (p - 0.7) / 0.3))
         let r0 = slot.width / 2
-        let rMid = island.height * 0.62
-        let r = mix(r0, rMid, p1) * (1 - 0.82 * p2)
+        // к касанию капля чуть больше половины высоты островка, потом быстро сжимается в ноль внутри него
+        let rMid = island.height * 0.54
+        let r = mix(r0, rMid, p1) * (1 - p2)
         // по Y — со шапкой, но заранее подтягивается: к p≈0.6 верх капли касается низа островка (появляется перемычка),
         // во второй фазе центр уходит в центр островка
         let follow = max(slot.midY, island.midY)
@@ -171,6 +181,7 @@ struct OXIONMetaballRenderer: View {
                                                                     k: ctrl.smoothK, progress: p, darkness: ctrl.darkness),
                                      maxSampleOffset: CGSize(width: 24, height: 24),
                                      isEnabled: p > 0.001)
+                        .opacity(Double(ctrl.fade))
                         // пока не начали сливаться — аватарка со стеклянной оболочкой, как обычно
                         .overlay {
                             if p <= 0.001 {
@@ -187,6 +198,13 @@ struct OXIONMetaballRenderer: View {
 }
 
 extension View {
+    /// Передать прокрутку списка/ленты в эффект
+    func oxionMorphScroll(_ ctrl: OXIONProfileScrollController) -> some View {
+        onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, v in
+            ctrl.scrollOffset = v
+        }
+    }
+
     /// Подключить эффект к экрану: слой рисуется поверх всего, включая панель навигации
     func oxionIslandMorph(_ ctrl: OXIONProfileScrollController, url: URL?, name: String, enabled: Bool) -> some View {
         self
@@ -196,5 +214,76 @@ extension View {
                 ctrl.screen = w.bounds.size
                 ctrl.island = OXIONMorphConfiguration.islandRect(safeTop: w.safeAreaInsets.top, screenWidth: w.bounds.width)
             }
+    }
+}
+
+// MARK: - Общая шапка профиля (свой профиль и профиль собеседника выглядят одинаково)
+
+/// Аватарка по центру (её рисует эффект островка), имя, подпись и строка «чипов».
+/// На iPhone без островка аватарка рисуется прямо здесь.
+struct OXProfileHero<Sub: View, Chips: View>: View {
+    let morph: OXIONProfileScrollController
+    let url: URL?
+    let name: String
+    var verified: Bool = false
+    var badge: String? = nil
+    var onAvatar: (() -> Void)? = nil
+    @ViewBuilder var subtitle: () -> Sub
+    @ViewBuilder var chips: () -> Chips
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button { onAvatar?() } label: {
+                Group {
+                    if morph.island != nil {
+                        Color.clear
+                    } else {
+                        OXIONAvatarGlass(url: url, name: name, size: morph.config.avatarSize)
+                    }
+                }
+                .frame(width: morph.config.avatarSize, height: morph.config.avatarSize)
+                .contentShape(Circle())
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { morph.slot = $0 }
+                .overlay(alignment: .bottomTrailing) {
+                    if let badge {
+                        Image(systemName: badge)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.onLime)
+                            .frame(width: 26, height: 26)
+                            .background(Color.lime, in: Circle())
+                            .overlay(Circle().stroke(Color.oxBg, lineWidth: 2.5))
+                            .offset(x: 2, y: 2)
+                            .opacity(Double(1 - min(1, morph.progress * 3)))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(onAvatar == nil)
+            .accessibilityLabel("Аватарка")
+
+            HStack(spacing: 6) {
+                Text(name).font(.system(size: 26, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                if verified { Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(Color.limeInk) }
+            }
+            .padding(.top, 6)
+            .padding(.horizontal, 24)
+            subtitle()
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 8) { chips() }
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+    }
+}
+
+extension View {
+    /// без заголовка и без размытой полосы сверху — над шапкой только круглая кнопка «назад»
+    func oxProfileChrome() -> some View {
+        self
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollEdgeEffectHidden(true, for: .top)
     }
 }

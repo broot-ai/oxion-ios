@@ -16,6 +16,7 @@ struct ProfileView: View {
     @FocusState private var searchFocused: Bool
     /// аватарка ↔ Dynamic Island (Liquid Glass)
     @State private var morph = OXIONProfileScrollController()
+    @State private var showCoins = false
 
     var body: some View {
         Group {
@@ -45,8 +46,9 @@ struct ProfileView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: видео, тренер, Face ID…")
         }
-            .navigationTitle("Профиль")
+            .oxProfileChrome()
             .toolbar(.hidden, for: .tabBar)   // в профиле внизу только строка поиска
+            .navigationDestination(isPresented: $showCoins) { CoinsView() }
             .fullScreenCover(isPresented: $avatarStudio) { AvatarStudio() }
             .oxRefreshable { await model.loadMe() }
             .onChange(of: confirmLogout) {
@@ -68,49 +70,25 @@ struct ProfileView: View {
                 if let me = model.me {
                     Section {
                         // шапка как в Telegram: аватарка по центру — при прокрутке она «втекает» в Dynamic Island
-                        VStack(spacing: 6) {
-                            Button { avatarStudio = true } label: {
-                                Group {
-                                    if islandMorph {
-                                        Color.clear.frame(width: morph.config.avatarSize, height: morph.config.avatarSize)
-                                    } else {
-                                        OXIONAvatarGlass(url: API.media(me.photoUrl), name: me.displayName, size: morph.config.avatarSize)
-                                    }
-                                }
-                                .contentShape(Circle())
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { morph.slot = $0 }
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: "face.smiling.inverse")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(Color.onLime)
-                                        .frame(width: 26, height: 26)
-                                        .background(Color.lime, in: Circle())
-                                        .overlay(Circle().stroke(Color.oxBg, lineWidth: 2))
-                                        .opacity(Double(1 - min(1, morph.progress * 2.5)))
-                                }
+                        OXProfileHero(morph: morph, url: API.media(me.photoUrl), name: me.displayName,
+                                      badge: "face.smiling.inverse", onAvatar: { avatarStudio = true }) {
+                            if let u = me.username, !u.isEmpty {
+                                Text("@\(u)").foregroundStyle(Color.limeInk)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Аватарка")
-                            Text(me.displayName)
-                                .font(.title2.bold())
-                                .multilineTextAlignment(.center)
-                                .padding(.top, 4)
-                            HStack(spacing: 8) {
-                                if let u = me.username, !u.isEmpty {
-                                    Text("@\(u)").foregroundStyle(.secondary)
-                                }
-                                Text(me.mode == "trainer" ? "Тренер" : "Клиент")
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
-                                    .glassEffect(.regular.tint(Color.lime.opacity(0.3)), in: .capsule)
-                            }
+                        } chips: {
+                            Text(me.mode == "trainer" ? "Тренер" : "Клиент")
+                                .font(.footnote.weight(.semibold))
+                                .padding(.horizontal, 12).frame(height: 30)
+                                .background(Color.lime.opacity(0.22), in: Capsule())
                             // баланс монет OXION, как «Balance» в профиле Telegram
-                            CoinBalanceChip().padding(.top, 2)
+                            CoinBalanceChip { showCoins = true }
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .padding(.bottom, 10)
                         .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                    }
+                    Section {
                         NavigationLink { EditMyProfileView() } label: {
                             Label("Изменить мой профиль", systemImage: "person.crop.circle.badge.pencil")
                                 .font(.headline)
@@ -208,6 +186,8 @@ struct ProfileView: View {
                         .padding(.top, 8)
                 }
             }
+            .listSectionSpacing(.compact)
+            .oxionMorphScroll(morph)
     }
 
     // MARK: - Поиск по разделам

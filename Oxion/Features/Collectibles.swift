@@ -428,9 +428,10 @@ struct CoinsView: View {
 
 /// «Баланс: 🪙 1 234 ›» под именем в своём профиле
 struct CoinBalanceChip: View {
+    var onTap: () -> Void
     @State private var balance: Int?
     var body: some View {
-        NavigationLink { CoinsView() } label: {
+        Button(action: onTap) {
             HStack(spacing: 5) {
                 Text("Баланс:").foregroundStyle(.secondary)
                 OxCoin(size: 14)
@@ -438,7 +439,7 @@ struct CoinBalanceChip: View {
                 Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
             }
             .font(.footnote)
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, 12).frame(height: 30)
             .background(Color.primary.opacity(0.07), in: Capsule())
         }
         .buttonStyle(.plain)
