@@ -308,12 +308,12 @@ extension Notification.Name {
 enum ProfileLink {
     /// полная ссылка для «Поделиться»
     static func url(_ username: String) -> URL {
-        URL(string: AppSettings.serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/@" + username)!
+        URL(string: AppSettings.publicURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/@" + username)!
     }
     static func string(_ username: String) -> String { url(username).absoluteString }
     /// красиво для подписи: fit-app…/@name
     static func short(_ username: String) -> String {
-        (AppSettings.serverURL.host ?? "oxion") + "/@" + username
+        (AppSettings.publicURL.host ?? "oxion") + "/@" + username
     }
 
     /// маршрут внутри приложения для своей ссылки: oxion://u/имя, oxion://user/12, https://наш-сервер/@имя, …/u/имя

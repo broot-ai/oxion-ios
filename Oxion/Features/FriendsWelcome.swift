@@ -21,7 +21,7 @@ struct FriendsActivityView: View {
     @State private var openUser: Int?
     @State private var privacy = false
 
-    private let invite = "Тренируйся со мной в Oxion 💪 Будем следить за прогрессом друг друга: " + AppSettings.defaultServer
+    private let invite = "Тренируйся со мной в Oxion 💪 Будем следить за прогрессом друг друга: " + AppSettings.publicServer
 
     var body: some View {
         ScrollView {

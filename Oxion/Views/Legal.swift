@@ -118,7 +118,7 @@ struct LegalDocView: View {
                               subject: Text(doc.title)) {
                         Label("Поделиться текстом", systemImage: "square.and.arrow.up")
                     }
-                    if let u = URL(string: AppSettings.serverURL.absoluteString + (doc == .privacy ? "/privacy" : "/terms")) {
+                    if let u = URL(string: AppSettings.publicServer + (doc == .privacy ? "/privacy" : "/terms")) {
                         Link(destination: u) { Label("Открыть на сайте", systemImage: "safari") }
                     }
                 }

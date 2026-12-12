@@ -7,12 +7,20 @@ enum AppSettings {
     /// Если адрес не открывается (не дошёл DNS, провайдер режет), приложение само берёт следующий и запоминает его.
     static let servers = ["https://ox-ion.ru", "https://app.ox-ion.ru", "https://fit-app.brootai.workers.dev"]
     static var defaultServer: String { activeServer }
+    /// адрес для ссылок, которые видят другие люди (поделиться, пригласить, @username) — всегда основной домен
+    static let publicServer = "https://ox-ion.ru"
+    static var publicURL: URL { URL(string: publicServer)! }
     static let legacyHosts: Set<String> = ["fit-app.brootai.workers.dev", "app.ox-ion.ru", "ox-ion.ru"]
 
     /// какой адрес сейчас работает (запоминается между запусками)
     static var activeServer: String {
-        let s = UserDefaults.standard.string(forKey: "active_server") ?? servers[0]
-        return servers.contains(s) ? s : servers[0]
+        let d = UserDefaults.standard
+        guard let s = d.string(forKey: "active_server"), servers.contains(s) else { return servers[0] }
+        // запасной адрес держим не дольше 15 минут, потом снова пробуем основной
+        if s != servers[0], Date().timeIntervalSince1970 - d.double(forKey: "active_server_at") > 900 {
+            d.removeObject(forKey: "active_server"); return servers[0]
+        }
+        return s
     }
 
     /// адрес не открылся — переходим на следующий; true, если есть куда
@@ -20,6 +28,7 @@ enum AppSettings {
     static func failover(from host: String?) -> Bool {
         guard let host, let i = servers.firstIndex(where: { URL(string: $0)?.host == host }), i + 1 < servers.count else { return false }
         UserDefaults.standard.set(servers[i + 1], forKey: "active_server")
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "active_server_at")
         return true
     }
 
@@ -28,7 +37,7 @@ enum AppSettings {
         guard activeServer != servers[0], let u = URL(string: servers[0] + "/api/health") else { return }
         var r = URLRequest(url: u); r.timeoutInterval = 4
         if let (_, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse).map({ $0.statusCode < 500 }) == true {
-            UserDefaults.standard.set(servers[0], forKey: "active_server")
+            UserDefaults.standard.removeObject(forKey: "active_server")
         }
     }
     /// ссылка ведёт на наш сервер (новый или старый адрес)

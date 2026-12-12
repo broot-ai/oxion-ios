@@ -137,7 +137,7 @@ struct ContactsSyncView: View {
                         Text("Пока никого из контактов нет в OXION").font(.headline)
                         Text("Проверили \(total) номеров. Пригласите друзей — тренироваться вместе веселее.")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        ShareLink(item: AppSettings.serverURL, message: Text("Тренируюсь в OXION — присоединяйся!")) {
+                        ShareLink(item: AppSettings.publicURL, message: Text("Тренируюсь в OXION — присоединяйся!")) {
                             Label("Пригласить друзей", systemImage: "square.and.arrow.up").font(.headline)
                         }
                         .buttonStyle(.glassProminent).tint(Color.lime).foregroundStyle(Color.onLime)

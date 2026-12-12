@@ -16,7 +16,7 @@ struct McpSettingsView: View {
     private struct KeyResp: Decodable { let key: String; let url: String? }
 
     @State private var items: [Conn] = []
-    @State private var url = AppSettings.serverURL.absoluteString + "/mcp"
+    @State private var url = AppSettings.publicServer + "/mcp"
     @State private var code: String?
     @State private var codeUntil: Date?
     @State private var newKey: String?

@@ -250,7 +250,7 @@ struct SharePlayView: View {
                 .buttonStyle(.glassProminent)
                 .controlSize(.regular).lineLimit(1).minimumScaleFactor(0.75)
 
-                ShareLink(item: AppSettings.serverURL.absoluteString + "/#challenges",
+                ShareLink(item: AppSettings.publicServer + "/#challenges",
                           message: Text("Давай тренироваться вместе в OXION 💪")) {
                     Label("Пригласить без FaceTime", systemImage: "link").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }

@@ -138,6 +138,7 @@ struct OxionApp: App {
                     if scenePhase == .active, model.me != nil { CallManager.shared.startRingPolling() }
                     if scenePhase == .background { CallManager.shared.stopRingPolling() }
                     if scenePhase == .active {
+                        Task.detached { await AppSettings.probePrimary() }
                         OverlayWindows.shared.install()
                         AppResume.shared.didBecomeActive(model: model)
                     }

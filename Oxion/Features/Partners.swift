@@ -1052,7 +1052,7 @@ struct ClubPoster: View {
                     .padding(.top, 18)
             }
             Spacer(minLength: 20)
-            Text("Код клуба: \(club.code)  ·  \(AppSettings.serverURL.host ?? "")")
+            Text("Код клуба: \(club.code)  ·  \(AppSettings.publicURL.host ?? "")")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(fg.opacity(0.55))
         }
