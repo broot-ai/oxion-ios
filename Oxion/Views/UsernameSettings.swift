@@ -334,7 +334,7 @@ enum ProfileLink {
             return nil
         }
         guard scheme == "http" || scheme == "https",
-              let h = url.host?.lowercased(), h == AppSettings.serverURL.host?.lowercased() else { return nil }
+              AppSettings.isOurHost(url.host) else { return nil }
         let p = url.pathComponents.filter { $0 != "/" }
         // длинная ссылка «Поделиться»: куда она ведёт, знает только сервер
         if ShareLinks.isShare(url) {

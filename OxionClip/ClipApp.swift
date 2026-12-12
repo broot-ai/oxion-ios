@@ -6,7 +6,7 @@ import StoreKit
 // когда полного OXION на iPhone нет. Сама ничего не «открывает принудительно»: всё решает iOS по App Clip Experience.
 // Внутри: демо-тренировка, упражнение, питание OXION FOOD, товар, клуб, тренер и быстрый обзор возможностей.
 
-let clipServer = "https://fit-app.brootai.workers.dev"
+let clipServer = "https://app.ox-ion.ru"
 
 @main
 struct OxionClipApp: App {

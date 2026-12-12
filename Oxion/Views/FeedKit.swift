@@ -40,7 +40,7 @@ enum ShareLinks {
 
     /// наша длинная ссылка? (…/post|profile|trainer|club|invite/<11 символов>/?k=…)
     nonisolated static func isShare(_ url: URL) -> Bool {
-        guard let h = url.host?.lowercased(), h == AppSettings.serverURL.host?.lowercased() else { return false }
+        guard AppSettings.isOurHost(url.host) else { return false }
         let p = url.pathComponents.filter { $0 != "/" }
         return p.count == 2 && ["post", "profile", "trainer", "club", "invite", "summary", "note"].contains(p[0]) && p[1].count == 11
     }

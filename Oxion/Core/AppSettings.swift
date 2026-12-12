@@ -3,9 +3,20 @@ import UIKit
 
 /// Настройки, которые видны в приложении «Настройки» iPhone → Oxion (Settings.bundle).
 enum AppSettings {
-    static let defaultServer = "https://fit-app.brootai.workers.dev"
+    /// свой домен; старый адрес на workers.dev продолжает работать — разосланные ссылки и QR не ломаются
+    static let defaultServer = "https://app.ox-ion.ru"
+    static let legacyHosts: Set<String> = ["fit-app.brootai.workers.dev", "app.ox-ion.ru"]
+    /// ссылка ведёт на наш сервер (новый или старый адрес)
+    static func isOurHost(_ h: String?) -> Bool {
+        guard let h = h?.lowercased() else { return false }
+        return legacyHosts.contains(h) || h == serverURL.host?.lowercased()
+    }
 
     static func register() {
+        // переезд на свой домен: сохранённый старый адрес меняем на новый
+        if let s = UserDefaults.standard.string(forKey: "server_url"), s.contains("fit-app.brootai.workers.dev") {
+            UserDefaults.standard.removeObject(forKey: "server_url")
+        }
         UserDefaults.standard.register(defaults: [
             "haptics": true,
             "autoload_photos": true,
