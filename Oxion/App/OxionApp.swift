@@ -36,8 +36,12 @@ enum OxTheme: String, CaseIterable {
     @MainActor static func apply() {
         let style = current.uiStyle
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            // фон окна — цвет приложения: при переходах между экранами больше не мелькает белое
-            for w in scene.windows { w.backgroundColor = UIColor(Color.oxBg) }
+            // фон окна — цвет приложения: при переходах между экранами не мелькает белое.
+            // Только основное окно! Служебные окна поверх (островок обновления, панель, всплывашки)
+            // должны оставаться прозрачными, иначе они закрывают весь интерфейс.
+            for w in scene.windows where w.windowLevel == .normal && !(w is PullPanelWindow) && !(w is PassthroughWindow) {
+                w.backgroundColor = UIColor(Color.oxBg)
+            }
             for w in scene.windows where w.overrideUserInterfaceStyle != style {
                 UIView.transition(with: w, duration: 0.3, options: .transitionCrossDissolve) {
                     w.overrideUserInterfaceStyle = style
