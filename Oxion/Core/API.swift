@@ -98,6 +98,12 @@ enum API {
         return small.jpegData(compressionQuality: 0.5)
     }
 
+    /// ошибки, при которых виноват адрес, а не интернет у человека
+    static func hostProblem(_ e: URLError) -> Bool {
+        [.cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .secureConnectionFailed, .serverCertificateUntrusted,
+         .serverCertificateHasBadDate, .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot, .timedOut].contains(e.code)
+    }
+
     /// частые служебные запросы полоску загрузки не показывают
     private static func quiet(_ req: URLRequest) -> Bool {
         if req.httpMethod == "GET" { return true }
@@ -113,6 +119,14 @@ enum API {
         do {
             result = try await URLSession.shared.data(for: req)
         } catch {
+            // адрес не открылся (DNS, блокировка, сертификат) — пробуем следующий адрес сервера и повторяем
+            if let e = error as? URLError, Self.hostProblem(e), let u = req.url, AppSettings.failover(from: u.host),
+               var c = URLComponents(url: u, resolvingAgainstBaseURL: false), let nh = AppSettings.serverURL.host {
+                c.host = nh
+                var r2 = req
+                r2.url = c.url
+                return try await send(r2, consentAsked: consentAsked)
+            }
             throw APIError(message: "Нет связи с сервером. Проверьте интернет или включите VPN.", status: 0)
         }
         let (data, resp) = result

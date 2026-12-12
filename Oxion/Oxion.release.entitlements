@@ -12,10 +12,13 @@
 	<string>production</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:ox-ion.ru</string>
 		<string>applinks:app.ox-ion.ru</string>
 		<string>applinks:fit-app.brootai.workers.dev</string>
+		<string>appclips:ox-ion.ru</string>
 		<string>appclips:app.ox-ion.ru</string>
 		<string>appclips:fit-app.brootai.workers.dev</string>
+		<string>webcredentials:ox-ion.ru</string>
 		<string>webcredentials:app.ox-ion.ru</string>
 		<string>webcredentials:fit-app.brootai.workers.dev</string>
 	</array>

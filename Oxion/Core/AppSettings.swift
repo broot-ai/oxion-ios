@@ -3,9 +3,34 @@ import UIKit
 
 /// Настройки, которые видны в приложении «Настройки» iPhone → Oxion (Settings.bundle).
 enum AppSettings {
-    /// свой домен; старый адрес на workers.dev продолжает работать — разосланные ссылки и QR не ломаются
-    static let defaultServer = "https://app.ox-ion.ru"
-    static let legacyHosts: Set<String> = ["fit-app.brootai.workers.dev", "app.ox-ion.ru"]
+    /// Адреса сервера по порядку: основной домен, запасной, старый workers.dev.
+    /// Если адрес не открывается (не дошёл DNS, провайдер режет), приложение само берёт следующий и запоминает его.
+    static let servers = ["https://ox-ion.ru", "https://app.ox-ion.ru", "https://fit-app.brootai.workers.dev"]
+    static var defaultServer: String { activeServer }
+    static let legacyHosts: Set<String> = ["fit-app.brootai.workers.dev", "app.ox-ion.ru", "ox-ion.ru"]
+
+    /// какой адрес сейчас работает (запоминается между запусками)
+    static var activeServer: String {
+        let s = UserDefaults.standard.string(forKey: "active_server") ?? servers[0]
+        return servers.contains(s) ? s : servers[0]
+    }
+
+    /// адрес не открылся — переходим на следующий; true, если есть куда
+    @discardableResult
+    static func failover(from host: String?) -> Bool {
+        guard let host, let i = servers.firstIndex(where: { URL(string: $0)?.host == host }), i + 1 < servers.count else { return false }
+        UserDefaults.standard.set(servers[i + 1], forKey: "active_server")
+        return true
+    }
+
+    /// при запуске тихо проверяем основной адрес: если он уже работает — возвращаемся на него
+    static func probePrimary() async {
+        guard activeServer != servers[0], let u = URL(string: servers[0] + "/api/health") else { return }
+        var r = URLRequest(url: u); r.timeoutInterval = 4
+        if let (_, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse).map({ $0.statusCode < 500 }) == true {
+            UserDefaults.standard.set(servers[0], forKey: "active_server")
+        }
+    }
     /// ссылка ведёт на наш сервер (новый или старый адрес)
     static func isOurHost(_ h: String?) -> Bool {
         guard let h = h?.lowercased() else { return false }
@@ -17,6 +42,7 @@ enum AppSettings {
         if let s = UserDefaults.standard.string(forKey: "server_url"), s.contains("fit-app.brootai.workers.dev") {
             UserDefaults.standard.removeObject(forKey: "server_url")
         }
+        Task.detached { await AppSettings.probePrimary() }
         UserDefaults.standard.register(defaults: [
             "haptics": true,
             "autoload_photos": true,
@@ -27,7 +53,7 @@ enum AppSettings {
             "pass_bright": true,
             "haptic_level": "normal",
             "sounds": true,
-            "server_url": defaultServer
+            "server_url": servers[0]
         ])
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
@@ -36,7 +62,9 @@ enum AppSettings {
 
     static var serverURL: URL {
         #if DEBUG
-        var s = (UserDefaults.standard.string(forKey: "server_url") ?? defaultServer)
+        // свой адрес из «Настроек» iPhone (для отладки); иначе — рабочий из списка
+        let custom = UserDefaults.standard.string(forKey: "server_url") ?? ""
+        var s = (custom.isEmpty || servers.contains(custom.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")))) ? activeServer : custom
         #else
         // в релизе адрес сервера не меняется: иначе токен входа можно было бы «увести» на чужой сервер
         var s = defaultServer
