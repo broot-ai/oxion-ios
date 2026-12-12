@@ -40,6 +40,13 @@ final class OXIONProfileScrollController {
     /// 0 — аватарка на месте, 1 — полностью ушла в островок
     /// прокрутка от верха (0 — в самом верху, меньше 0 — оттянули вниз)
     var scrollOffset: CGFloat = 0
+    /// низ имени в шапке и низ верхней панели (глобально) — чтобы заголовок появлялся, только когда имя ушло под панель
+    var nameBottom: CGFloat = .infinity
+    var safeTop: CGFloat = 59
+    var titleOpacity: Double {
+        let bar = safeTop + 44
+        return Double(min(1, max(0, (bar - nameBottom) / 18 + 1)))
+    }
 
     /// Прогресс считаем от прокрутки, а не от расстояния до островка: в покое он строго 0,
     /// а 1 — когда верх аватарки дошёл до низа островка. Так шапка в покое всегда «целая».
@@ -212,6 +219,7 @@ extension View {
             .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
                 guard let w = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return }
                 ctrl.screen = w.bounds.size
+                ctrl.safeTop = w.safeAreaInsets.top
                 ctrl.island = OXIONMorphConfiguration.islandRect(safeTop: w.safeAreaInsets.top, screenWidth: w.bounds.width)
             }
     }
@@ -274,6 +282,7 @@ struct OXProfileHero<Sub: View, Chips: View>: View {
                 Text(name).font(.system(size: 26, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 if verified { Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(Color.limeInk) }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { morph.nameBottom = $0 }
             .padding(.top, 6)
             .padding(.horizontal, 24)
             subtitle()
@@ -283,7 +292,7 @@ struct OXProfileHero<Sub: View, Chips: View>: View {
                 .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 8)
+        .padding(.top, 0)
     }
 }
 

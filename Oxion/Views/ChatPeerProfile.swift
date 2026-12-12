@@ -85,7 +85,7 @@ struct ChatPeerProfileView: View {
             ToolbarItem(placement: .principal) {
                 Text(isSelf ? (model.me?.displayName ?? "") : (peer.name ?? ""))
                     .font(.headline)
-                    .opacity(Double(min(1, max(0, (morph.progress - 0.75) / 0.2))))
+                    .opacity(morph.titleOpacity)
             }
             if isSelf {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -137,10 +137,10 @@ struct ChatPeerProfileView: View {
             }
         } chips: {
             if peer.trainer == true || user?.trainer == true {
-                Text("Тренер")
+                Label("Тренер", systemImage: "checkmark.seal.fill")
                     .font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(Color.lime.opacity(0.22), in: Capsule())
+                    .padding(.horizontal, 12).frame(height: 32)
+                    .glassEffect(.regular.tint(Color.lime.opacity(0.35)), in: .capsule)
             }
             if isSelf { CoinBalanceChip { showCoins = true } }
         }

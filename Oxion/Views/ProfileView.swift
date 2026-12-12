@@ -55,15 +55,12 @@ struct ProfileView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if searchMode || !query.isEmpty {
-                HStack(spacing: 8) {
-                    OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: видео, тренер, Face ID…")
-                    Button("Отмена") {
-                        query = ""; searchFocused = false
-                        withAnimation(.snappy) { searchMode = false }
+                // у строки поиска своя «Отмена» — вторую не добавляем
+                OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: видео, тренер, Face ID…")
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onChange(of: searchFocused) { _, f in
+                        if !f && query.isEmpty { withAnimation(.snappy) { searchMode = false } }
                     }
-                    .padding(.trailing, 14)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .toolbar {
@@ -75,7 +72,7 @@ struct ProfileView: View {
                 // при прокрутке имя становится заголовком
                 Text(model.me?.displayName ?? "")
                     .font(.headline)
-                    .opacity(Double(min(1, max(0, (morph.progress - 0.75) / 0.2))))
+                    .opacity(morph.titleOpacity)
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
@@ -123,6 +120,7 @@ struct ProfileView: View {
                                 .foregroundStyle(.secondary)
                         } chips: { EmptyView() }
                         .padding(.bottom, 6)
+                        .padding(.top, -18)   // меньше воздуха над аватаркой
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)

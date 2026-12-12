@@ -252,7 +252,8 @@ final class StoryEditState {
 }
 
 /// Что дальше уходит в публикацию
-struct StoryExport {
+struct StoryExport: Identifiable {
+    let id = UUID()
     let media: StoryMedia
     let linkPost: Int?
     let linkRect: CGRect?        // доли холста

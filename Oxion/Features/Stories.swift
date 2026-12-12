@@ -897,10 +897,9 @@ struct StoryComposer: View {
             StoryCameraPicker { m in media = m; if case .video(let u) = m { previewPlayer = AVPlayer(url: u) } }
                 .ignoresSafeArea()
         }
-        .sheet(isPresented: $share) {
-            if let e = exported {
-                StoryShareSheet(media: e.media, caption: caption, linkPost: e.linkPost, linkRect: e.linkRect, areas: e.areas) { dismiss() }
-            }
+        // лист публикации открывается по самой готовой истории — не бывает пустым
+        .sheet(item: $exported) { e in
+            StoryShareSheet(media: e.media, caption: caption, linkPost: e.linkPost, linkRect: e.linkRect, areas: e.areas) { dismiss() }
         }
         .onAppear {
             if let preset, media == nil { media = preset.media }
@@ -949,7 +948,6 @@ struct StoryComposer: View {
                         onBack: { if preset != nil { dismiss() } else { reset() } },
                         onNext: { e in
                             exported = e
-                            share = true
                         })
             .onAppear { previewPlayer?.play(); loopVideo() }
             .onDisappear { previewPlayer?.pause() }

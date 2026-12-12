@@ -122,6 +122,8 @@ final class TiltMotion {
 struct EmojiPatternBackground: View {
     var emoji: String
     var animated = true
+    /// цвет для векторных иконок («ti:…»); эмодзи рисуются своими цветами
+    var tint: Color = .white
     @State private var appear = false
 
     private struct Dot { let p: CGPoint; let s: CGFloat; let phase: Double }
@@ -165,7 +167,13 @@ struct EmojiPatternBackground: View {
                         c.draw(sym, in: r)
                     }
                 } symbols: {
-                    Text(emoji).font(.system(size: 64)).tag(0)
+                    if let icon = QRIcons.asset(emoji) {
+                        Image(icon).renderingMode(.template).resizable().scaledToFit()
+                            .foregroundStyle(tint)
+                            .frame(width: 64, height: 64).tag(0)
+                    } else {
+                        Text(emoji).font(.system(size: 64)).tag(0)
+                    }
                 }
             }
             .scaleEffect(appear ? 1 : 1.15)
@@ -178,6 +186,12 @@ struct EmojiPatternBackground: View {
         .onDisappear { if animated { TiltMotion.shared.stop() } }
         .allowsHitTesting(false)
     }
+}
+
+/// Векторные иконки для фона визитки: в настройке хранятся как «ti:001»
+enum QRIcons {
+    static let all: [String] = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037", "038", "039", "040", "041", "042", "043", "044", "045", "046", "047", "048", "049", "050", "052", "053", "054", "055", "056", "057", "058", "059", "060", "061", "062", "063", "064", "065", "066", "067", "068", "069", "070", "071", "072", "073", "074", "075", "076", "077", "078", "079", "080", "081", "082", "083", "084", "085", "086", "087", "088", "089", "090", "091", "092", "093", "094", "095", "096", "097", "098", "099", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "118", "119", "120", "121", "122", "123", "124", "125", "126", "127", "128", "129", "130", "131", "132", "133", "134", "135", "136", "137", "138", "139", "140", "141", "142", "143", "144", "145", "146", "147", "148", "149", "150", "151", "152", "153", "154", "155", "156", "157", "158", "159", "160"]
+    static func asset(_ v: String) -> String? { v.hasPrefix("ti:") ? "ti_" + v.dropFirst(3) : nil }
 }
 
 struct SeededRandom {
@@ -196,6 +210,9 @@ struct QRTheme: Identifiable, Equatable {
     let top: Color
     let bottom: Color
     let ink: Color
+    /// третий цвет посередине — для ярких градиентов
+    var mid: Color? = nil
+    var stops: [Color] { mid.map { [top, $0, bottom] } ?? [top, bottom] }
 
     static let all: [QRTheme] = {
         let hex: [(UInt32, UInt32, UInt32)] = [
@@ -206,7 +223,30 @@ struct QRTheme: Identifiable, Equatable {
             (0x8EC5A8, 0x3F7A5E, 0x30604A), (0x7FB0C8, 0x3A6E88, 0x2C586E), (0xA5A5B5, 0x55556A, 0x40404F),
             (0x3A3D44, 0x0F1012, 0x0F1012),
         ]
-        return hex.enumerated().map { i, h in QRTheme(id: i, top: Color(hex: h.0), bottom: Color(hex: h.1), ink: Color(hex: h.2)) }
+        var out = hex.enumerated().map { i, h in QRTheme(id: i, top: Color(hex: h.0), bottom: Color(hex: h.1), ink: Color(hex: h.2)) }
+        // градиенты из трёх цветов (новые id — с 16, старые настройки не сбиваются)
+        let grad: [(UInt32, UInt32, UInt32, UInt32)] = [
+            (0xFFB36B, 0xFF5E7E, 0x8E3BD8, 0x6A2AA8),  // закат
+            (0x5EE7DF, 0x3A8BF0, 0x5B33C8, 0x2F3BA8),  // океан
+            (0xB2EE37, 0x2FD6A5, 0x1D6FD8, 0x16703C),  // северное сияние
+            (0xFFE259, 0xFFA751, 0xFF5E62, 0xB04F15),  // манго
+            (0xF9A8D4, 0xC084FC, 0x6366F1, 0x4A28A8),  // лаванда
+            (0x34D399, 0x059669, 0x064E3B, 0x064E3B),  // изумруд
+            (0xFDE68A, 0xF59E0B, 0xB45309, 0x8C4A06),  // золото
+            (0x93C5FD, 0x60A5FA, 0x1E3A8A, 0x1E3A8A),  // небо
+            (0xFCA5A5, 0xEF4444, 0x7F1D1D, 0x7F1D1D),  // рубин
+            (0xA7F3D0, 0x67E8F9, 0xA78BFA, 0x5B33C8),  // мята
+            (0xFBCFE8, 0xF472B6, 0xBE185D, 0x9D174D),  // фуксия
+            (0xD9F99D, 0x84CC16, 0x365314, 0x365314),  // лайм OXION
+            (0xFFD1A9, 0xFF8C69, 0x4B1D6B, 0x4B1D6B),  // персик
+            (0x6EE7B7, 0x3B82F6, 0x9333EA, 0x6B21A8),  // неон
+            (0xE5E7EB, 0x9CA3AF, 0x374151, 0x1F2937),  // графит
+            (0x1F2937, 0x111827, 0x000000, 0x0F1012),  // ночь
+        ]
+        for (i, g) in grad.enumerated() {
+            out.append(QRTheme(id: 16 + i, top: Color(hex: g.0), bottom: Color(hex: g.2), ink: Color(hex: g.3), mid: Color(hex: g.1)))
+        }
+        return out
     }()
 }
 
@@ -248,6 +288,7 @@ struct MyCardSheet: View {
     @State private var openUser: Int?
 
     enum Panel { case colors, emoji }
+    @State private var iconTab = false
 
     static let emojis = ["💪", "🔥", "🏋️", "⚡", "🏃", "🥇", "🏆", "❤️", "😎", "😄", "🤩", "🚀",
                          "⭐", "🎯", "🥊", "🧘", "🚴", "⚽", "🏀", "🍏", "🥑", "💧", "🌿", "🦾",
@@ -271,10 +312,10 @@ struct MyCardSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient(colors: [theme.top, theme.bottom], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: theme.stops, startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea()
                     .animation(.easeInOut(duration: 0.45), value: themeId)
-                EmojiPatternBackground(emoji: emoji, animated: PowerSaver.allowsNow(.liveBackgrounds))
+                EmojiPatternBackground(emoji: emoji, animated: PowerSaver.allowsNow(.liveBackgrounds), tint: theme.ink.opacity(0.85))
                     .id(emoji)
                     .ignoresSafeArea()
                     .transition(.opacity.combined(with: .scale(scale: 1.1)))
@@ -458,7 +499,16 @@ struct MyCardSheet: View {
     private func panelView(_ p: Panel) -> some View {
         VStack(spacing: 14) {
             HStack {
-                Text(p == .colors ? "Цвет" : "Эмодзи").font(.headline)
+                if p == .colors {
+                    Text("Цвет").font(.headline)
+                } else {
+                    Picker("", selection: $iconTab) {
+                        Text("Эмодзи").tag(false)
+                        Text("Иконки").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 190)
+                }
                 Spacer()
                 Button { panel = nil } label: {
                     Text("Готово").font(.subheadline.bold()).padding(.horizontal, 14).padding(.vertical, 7)
@@ -466,14 +516,14 @@ struct MyCardSheet: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
             }
             if p == .colors {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 10) {
                     ForEach(QRTheme.all) { t in
                         Button {
                             Haptic.tap()
                             themeId = t.id
                         } label: {
                             Circle()
-                                .fill(LinearGradient(colors: [t.top, t.bottom], startPoint: .top, endPoint: .bottom))
+                                .fill(LinearGradient(colors: t.stops, startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 34, height: 34)
                                 .padding(3)
                                 .overlay(Circle().stroke(.white, lineWidth: themeId == t.id ? 2.5 : 0))
@@ -483,6 +533,28 @@ struct MyCardSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
+            } else if iconTab {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 8) {
+                        ForEach(QRIcons.all, id: \.self) { n in
+                            let v = "ti:" + n
+                            Button {
+                                Haptic.tap()
+                                withAnimation(.easeInOut(duration: 0.4)) { emoji = v }
+                            } label: {
+                                Image("ti_" + n).renderingMode(.template).resizable().scaledToFit()
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .frame(width: 40, height: 40)
+                                    .background(emoji == v ? .white.opacity(0.22) : .clear, in: Circle())
+                                    .scaleEffect(emoji == v ? 1.12 : 1)
+                                    .animation(.spring(duration: 0.3, bounce: 0.5), value: emoji)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(height: 240)
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 8) {
                     ForEach(Self.emojis, id: \.self) { e in
@@ -521,8 +593,8 @@ struct MyCardSheet: View {
     @MainActor
     private func save() {
         let poster = ZStack {
-            LinearGradient(colors: [theme.top, theme.bottom], startPoint: .top, endPoint: .bottom)
-            EmojiPatternBackground(emoji: emoji, animated: false)
+            LinearGradient(colors: theme.stops, startPoint: .top, endPoint: .bottom)
+            EmojiPatternBackground(emoji: emoji, animated: false, tint: theme.ink.opacity(0.85))
             card(.zero)
         }
         .frame(width: 400, height: 720)

@@ -4,16 +4,16 @@ import SwiftUI
 // @имя → карточка «принадлежит такому-то» → «Предложить цену» → карточка в чате → владелец принимает → имя переходит.
 // Монеты покупателя удерживаются сразу, при отказе или по сроку возвращаются. Комиссия OXION — 5%.
 
-/// Монета OXION: лаймовый кружок с огоньком
+/// Монета OXION — тот же зелёный жетон, что сыплется на экране PRO
 struct OxCoin: View {
     var size: CGFloat = 16
+    @MainActor private static let image = CoinScene.coinImage(tilt: 1)
     var body: some View {
-        ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: 0xD4FF6A), Color(hex: 0x8FD61C)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Image(systemName: "flame.fill").font(.system(size: size * 0.55, weight: .bold)).foregroundStyle(Color(hex: 0x14200A))
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel("монет")
+        Image(uiImage: Self.image)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size * 1.12, height: size * 1.12)
+            .accessibilityLabel("монет")
     }
 }
 
@@ -441,10 +441,12 @@ struct CoinBalanceChip: View {
                 Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
             }
             .font(.footnote)
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(Color.primary.opacity(0.07), in: Capsule())
+            .padding(.horizontal, 12).frame(height: 32)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // жидкое стекло
+        .glassEffect(.regular.interactive(), in: .capsule)
         .task {
             struct R: Decodable { let balance: Int }
             if let preset { balance = preset; return }
