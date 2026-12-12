@@ -4,28 +4,27 @@ import SwiftUI
 // Скелетоны вместо крутилок: серые формы на месте будущего содержимого с бегущим бликом —
 // кажется, что страница вот-вот появится. Полоска загрузки быстро разгоняется и замедляется к концу.
 
-/// Бегущий блик по серым формам (с «Уменьшением движения» — без блика)
+/// Бегущий блик по серым формам (с «Уменьшением движения» — без блика).
+/// Рисуется по часам (TimelineView), а не бесконечной анимацией: такая анимация в SwiftUI
+/// «прилипает» к соседним изменениям, и скелетон мог не исчезать после загрузки.
 struct OxShimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var phase: CGFloat = -1
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 if !reduceMotion {
-                    GeometryReader { g in
-                        LinearGradient(colors: [.clear, .white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: g.size.width * 0.6)
-                            .offset(x: phase * g.size.width * 1.6)
-                            .blendMode(.plusLighter)
+                    TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
+                        let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                        GeometryReader { g in
+                            LinearGradient(colors: [.clear, .white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: g.size.width * 0.6)
+                                .offset(x: (CGFloat(t) * 2.2 - 1) * g.size.width)
+                        }
                     }
                     .mask(content)
                     .allowsHitTesting(false)
                 }
-            }
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) { phase = 1 }
             }
     }
 }

@@ -41,6 +41,30 @@ private struct StoryEditDemo: View {
     }
 }
 
+private struct SkeletonSwapDemo: View {
+    @State private var loading = true
+    @State private var items: [Int] = []
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(items, id: \.self) { i in
+                        Text("Пост \(i) — загрузился").font(.headline).frame(maxWidth: .infinity, minHeight: 80)
+                            .background(Color.lime.opacity(0.25), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    if loading { FeedSkeleton(count: items.isEmpty ? 3 : 1) }
+                }
+                .padding(.horizontal, 16)
+            }
+            .navigationTitle("Скелетон → содержимое")
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            withAnimation(.smooth) { items = Array(1...5); loading = false }
+        }
+    }
+}
+
 private struct ProfileHeroDemo: View {
     let y: CGFloat
     @State private var morph = OXIONProfileScrollController()
@@ -150,6 +174,7 @@ private struct DemoShotView: View {
                         }
                         .padding(.top, 70)
                     }
+                case "skel_swap": SkeletonSwapDemo()
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()
