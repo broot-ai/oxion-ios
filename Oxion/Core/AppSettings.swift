@@ -8,7 +8,7 @@ enum AppSettings {
     static let servers = ["https://www.ox-ion.ru", "https://ox-ion.ru", "https://app.ox-ion.ru", "https://fit-app.brootai.workers.dev"]
     static var defaultServer: String { activeServer }
     /// адрес для ссылок, которые видят другие люди (поделиться, пригласить, @username) — всегда основной домен
-    static let publicServer = "https://www.ox-ion.ru"
+    static let publicServer = "https://ox-ion.ru"
     static var publicURL: URL { URL(string: publicServer)! }
     static let legacyHosts: Set<String> = ["fit-app.brootai.workers.dev", "app.ox-ion.ru", "ox-ion.ru", "www.ox-ion.ru"]
 

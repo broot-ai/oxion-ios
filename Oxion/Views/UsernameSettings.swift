@@ -308,12 +308,20 @@ extension Notification.Name {
 enum ProfileLink {
     /// полная ссылка для «Поделиться»
     static func url(_ username: String) -> URL {
-        URL(string: AppSettings.publicURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/@" + username)!
+        URL(string: AppSettings.publicURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/" + username)!
     }
     static func string(_ username: String) -> String { url(username).absoluteString }
+    static let siteWords: Set<String> = ["panel", "privacy", "terms", "legal", "setup", "diag", "store", "picker", "pickup", "superadmin",
+        "platform", "join", "clip", "media", "post", "profile", "club", "invite", "trainer", "summary", "note", "share", "login", "oauth",
+        "index", "manifest", "pay", "bot", "pro", "mcp", "api", "app", "hk", "vid"]
+    static func isBareName(_ s: String) -> Bool {
+        guard (4...32).contains(s.count), let f = s.first, f.isLetter, f.isASCII,
+              s.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }) else { return false }
+        return !siteWords.contains(s.lowercased())
+    }
     /// красиво для подписи: fit-app…/@name
     static func short(_ username: String) -> String {
-        (AppSettings.publicURL.host ?? "oxion") + "/@" + username
+        (AppSettings.publicURL.host ?? "oxion") + "/" + username
     }
 
     /// маршрут внутри приложения для своей ссылки: oxion://u/имя, oxion://user/12, https://наш-сервер/@имя, …/u/имя
@@ -341,6 +349,8 @@ enum ProfileLink {
             return "share/" + (url.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
         }
         if p.count == 1, p[0].hasPrefix("@"), p[0].count > 1 { return "u/" + p[0].dropFirst() }
+        // без @: ox-ion.ru/username (служебные адреса сайта не трогаем)
+        if p.count == 1, url.fragment == nil, Self.isBareName(p[0]) { return "u/" + p[0] }
         if p.count == 2, p[0] == "u" { return "u/" + p[1] }
         // короткие …/t/123 больше не открываем — их можно было подобрать
         if let f = url.fragment, f.hasPrefix("post/"), Int(f.dropFirst(5)) != nil { return f }
