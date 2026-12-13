@@ -1723,6 +1723,12 @@ struct Bubble: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // ссылка ox-ion.ru/имя — карточка профиля с кнопкой «НАПИСАТЬ», как превью t.me в Telegram
+                if m.deleted != true, let un = ProfileLinkCard.username(in: m.text ?? "") {
+                    ProfileLinkCard(username: un, mine: m.mine)
+                        .padding(.top, 5)
+                        .padding(.bottom, 12)
+                }
             }
         }
         .padding(.horizontal, 12)

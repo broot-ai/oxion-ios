@@ -104,6 +104,16 @@ struct UsernameSettingsView: View {
                                     Image(systemName: "square.and.arrow.up").foregroundStyle(Color.limeInk)
                                 }
                             }
+                            // в Telegram — карточкой с кнопкой «Написать» (через бота, как превью t.me)
+                            if let bot = model.meta?.botUsername?.replacingOccurrences(of: "@", with: ""), !bot.isEmpty,
+                               let tgURL = URL(string: "https://t.me/\(bot)?start=sp_\(original)") {
+                                Link(destination: tgURL) {
+                                    Label("Отправить в Telegram с кнопкой «Написать»", systemImage: "paperplane.fill")
+                                        .foregroundStyle(Color.limeInk)
+                                }
+                                .font(.footnote.weight(.semibold))
+                                .padding(.top, 2)
+                            }
                         }
                     }
                 }
