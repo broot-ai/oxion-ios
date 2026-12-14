@@ -22,9 +22,9 @@ private enum Gear: CaseIterable {
     /// ширина на экране — доля ширины экрана (случайный разброс добавляется при появлении)
     var widthFactor: ClosedRange<CGFloat> {
         switch self {
-        case .plate: return 0.30...0.42
-        case .kettlebell: return 0.24...0.32
-        case .dumbbell: return 0.26...0.36
+        case .plate: return 0.38...0.52
+        case .kettlebell: return 0.30...0.40
+        case .dumbbell: return 0.34...0.46
         case .barbell: return 0.95...1.15
         }
     }
@@ -85,18 +85,18 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     private var ropes: [JumpRope] = []
     private var started = false
 
-    private let maxGear = 11
+    private let maxGear = 13
 
     override func didMove(to view: SKView) {
         backgroundColor = .black
         scaleMode = .resizeFill
-        physicsWorld.gravity = CGVector(dx: 0, dy: -5.2)
+        physicsWorld.gravity = CGVector(dx: 0, dy: -3.6)
         physicsWorld.contactDelegate = self
         anchorPoint = .zero
         guard !started else { return }
         started = true
         // первые предметы уже в кадре — экран не пустой с первой секунды
-        for i in 0..<4 { spawnGear(at: CGPoint(x: .random(in: 0.1...0.9) * size.width, y: size.height * (0.55 + 0.14 * CGFloat(i)))) }
+        for i in 0..<6 { spawnGear(at: CGPoint(x: .random(in: 0.1...0.9) * size.width, y: size.height * (0.25 + 0.15 * CGFloat(i)))) }
         for _ in 0..<5 { spawnFar(y: .random(in: 0...size.height)) }
     }
 
@@ -137,7 +137,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         node.zRotation = .random(in: -.pi...(.pi))
         node.zPosition = CGFloat.random(in: 1...10)
         // чуть темнее/светлее — «глубина» и разнообразие
-        node.colorBlendFactor = .random(in: 0...0.18)
+        node.colorBlendFactor = .random(in: 0...0.06)
         node.color = .black
         guard let b = body(for: g, size: s) else { return }
         b.density = g.density * .random(in: 0.85...1.15)
@@ -162,7 +162,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     private func spawnFar(y: CGFloat? = nil) {
         let names = ["gear_far_dumbbell", "gear_far_plate", "gear_far_plate2"]
         let tex = texture(names.randomElement()!)
-        let w = size.width * .random(in: 0.12...0.22)
+        let w = size.width * .random(in: 0.16...0.28)
         let n = SKSpriteNode(texture: tex, size: CGSize(width: w, height: w * tex.size().height / max(1, tex.size().width)))
         n.name = "far"
         n.alpha = .random(in: 0.25...0.5)
@@ -188,7 +188,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         // новые предметы — по случайным интервалам, с ограничением количества
         if t - lastSpawn > nextGap {
             lastSpawn = t
-            nextGap = .random(in: 0.35...0.8)
+            nextGap = .random(in: 0.28...0.6)
             let count = children.filter { $0.physicsBody?.categoryBitMask == Cat.gear }.count
             if count < maxGear {
                 if ropes.isEmpty && Int.random(in: 0..<6) == 0 { spawnRope() } else { spawnGear() }
@@ -401,7 +401,7 @@ struct GearRainLoadingView: View {
                     .transition(.opacity)
             }
             // мягкая виньетка — логотип читается поверх инвентаря
-            RadialGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear], center: .center, startRadius: 10, endRadius: 230)
+            RadialGradient(colors: [.black.opacity(0.75), .black.opacity(0.2), .clear], center: .center, startRadius: 10, endRadius: 170)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
             VStack(spacing: 22) {
