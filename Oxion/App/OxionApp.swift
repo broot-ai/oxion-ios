@@ -183,6 +183,10 @@ final class AppModel {
     var me: Me?
     var meta: Meta?
     var selectedTab: AppTab = .home
+    /// «Сообщество»: 0 — лента, 1 — тренеры, 2 — челленджи
+    var communitySeg = 0
+    /// тренировка закончена — предложить отправить в чат
+    var shareWorkout: WorkoutShareBox?
     var showActiveWorkout = false
     var openTrainerId: Int?
     var showFavorites = false
@@ -232,9 +236,9 @@ final class AppModel {
         case "workout":
             if WorkoutEngine.shared.state != nil { showActiveWorkout = true } else { selectedTab = .diary }
         case "diary": selectedTab = .diary
-        case "feed": selectedTab = .feed
+        case "feed": communitySeg = 0; selectedTab = .feed
         case "chats": selectedTab = .chats
-        case "trainers": selectedTab = .trainers
+        case "trainers": communitySeg = 1; selectedTab = .feed
         case "favorites":
             selectedTab = .trainers
             showFavorites = true
@@ -302,7 +306,8 @@ final class AppModel {
         case "exercise" where parts.count > 1:
             if let id = Int(parts[1]) { exerciseBox = IdBox(id: id) }
         case "trainer":
-            selectedTab = .trainers
+            communitySeg = 1
+            selectedTab = .feed
             if parts.count > 1, let id = Int(parts[1]), id > 0 { openTrainerId = id }
         case "post" where parts.count > 1:
             if let id = Int(parts[1]), id > 0 { postBox = IdBox(id: id) }
@@ -311,6 +316,8 @@ final class AppModel {
                 selectedTab = .chats
                 chatOpen = ChatOpen(chatId: c, msg: nil, summary: sid)
             }
+        case "w" where parts.count > 1:
+            if let id = Int(parts[1]), id > 0 { workoutBox = IdBox(id: id) }
         case "chatmsg" where parts.count > 2:
             if let c = Int(parts[1]), let m = Int(parts[2]) {
                 selectedTab = .chats
@@ -490,7 +497,7 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case home, trainers, feed, diary, chats
+    case home, trainers, feed, diary, chats, workout
 }
 
 /// Вкладки как в PWA Oxion: Главная, Тренеры, Лента, Дневник, Чаты (Магазин и Профиль — с Главной).
@@ -503,13 +510,14 @@ struct MainTabView: View {
     @State private var hold: TabHold.Press?
     @State private var scanning = false
     @State private var welcome = false
+    @State private var onboarding = false
     @State private var scanUser: AppModel.IdBox?
     @State private var passGate: PassGateItem?
     @State private var storiesStore = StoriesStore.shared
     @Environment(\.openURL) private var openURL
 
     private var tabOrder: [AppTab] {
-        focusHideFeed ? [.home, .trainers, .diary, .chats] : [.home, .trainers, .feed, .diary, .chats]
+        [.home, .diary, .workout, .feed, .chats]
     }
 
     private func holdActions(_ t: AppTab) -> [TabHoldAction] {
@@ -522,14 +530,18 @@ struct MainTabView: View {
                 .init(title: "Прогресс тела", icon: "chart.line.uptrend.xyaxis") { model.sheet = .progress },
                 .init(title: "OXION FOOD", icon: "fork.knife") { model.handle(route: "food") },
             ]
-        case .trainers:
+        case .workout:
             return [
-                .init(title: "Избранные тренеры", icon: "heart.fill") { model.handle(route: "favorites") },
-                .init(title: "Найти тренера", icon: "magnifyingglass") { model.selectedTab = .trainers },
-                .init(title: "Сканировать QR тренера", icon: "qrcode.viewfinder") { scanning = true },
+                .init(title: "Начать тренировку", icon: "play.fill") { model.handle(route: "workout") },
+                .init(title: "Пробежка с GPS", icon: "figure.run") { model.sheet = .run },
+                .init(title: "Программа тренировок", icon: "list.bullet.rectangle.portrait") { model.sheet = .program },
+                .init(title: "Музыка для тренировки", icon: "music.note") { model.sheet = .music },
             ]
-        case .feed:
+        case .trainers, .feed:
             return [
+                .init(title: "Найти тренера", icon: "magnifyingglass") { model.communitySeg = 1; model.selectedTab = .feed },
+                .init(title: "Избранные тренеры", icon: "heart.fill") { model.handle(route: "favorites") },
+                .init(title: "Челленджи", icon: "flag.checkered") { model.communitySeg = 2; model.selectedTab = .feed },
                 .init(title: "Новая публикация", icon: "square.and.pencil") { model.handle(route: "compose") },
                 .init(title: "Мой профиль в ленте", icon: "person.crop.circle") { if let id = model.me?.id { model.profileBox = AppModel.IdBox(id: id) } },
                 .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
@@ -570,20 +582,19 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.selectedTab) {
-            Tab("Главная", systemImage: "house.fill", value: AppTab.home) {
+            Tab("Сегодня", systemImage: "sun.max.fill", value: AppTab.home) {
                 HomeView()
-            }
-            Tab("Тренеры", systemImage: "figure.strengthtraining.traditional", value: AppTab.trainers) {
-                TrainersView()
-            }
-            // фильтр фокусирования «скрыть ленту» (Настройки → Фокусирование → Фильтры → OXION)
-            if !focusHideFeed {
-                Tab("Лента", systemImage: "flame.fill", value: AppTab.feed) {
-                    FeedView()
-                }
             }
             Tab("Дневник", systemImage: "calendar", value: AppTab.diary) {
                 DiaryView()
+            }
+            // главное действие — в центре
+            Tab("Тренировка", systemImage: "play.circle.fill", value: AppTab.workout) {
+                WorkoutHubView()
+            }
+            // лента, тренеры и челленджи; фильтр фокусирования «скрыть ленту» прячет только ленту
+            Tab("Сообщество", systemImage: "person.3.fill", value: AppTab.feed) {
+                CommunityView(hideFeed: focusHideFeed)
             }
             Tab("Чаты", systemImage: "bubble.left.and.bubble.right.fill", value: AppTab.chats) {
                 ChatsView()
@@ -611,10 +622,15 @@ struct MainTabView: View {
             }
         }
         .fullScreenCover(isPresented: $welcome) {
-            WelcomeFlow { Welcome.seen = true; WhatsNew.markSeen(); welcome = false }
+            WelcomeFlow {
+                Welcome.seen = true; WhatsNew.markSeen(); welcome = false
+                // сразу за приветствием — цель, план и первая тренировка
+                if !Onboarding.done { Task { try? await Task.sleep(for: .milliseconds(500)); onboarding = true } }
+            }
         }
         .task {
             PullPanel.shared.attach(model)
+            Metrics.track("app_open")
             CallManager.shared.start()
             await CallManager.uploadVoip()
             // приветствие в стиле Apple Фитнес — один раз; вместо него «Что нового» не показываем
@@ -639,10 +655,22 @@ struct MainTabView: View {
         }
         .onChange(of: model.selectedTab) {
             Haptic.tap(.soft)
+            // старые переходы «на вкладку Тренеры» — теперь это раздел «Сообщества»
+            if model.selectedTab == .trainers { model.communitySeg = 1; model.selectedTab = .feed; return }
+            Metrics.track(["home": "tab_today", "diary": "tab_diary", "workout": "tab_workout", "feed": "tab_community", "chats": "tab_chats"]["\(model.selectedTab)"] ?? "tab_today")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .oxionWorkoutFinished)) { n in
+            if let id = n.object as? Int {
+                Task { try? await Task.sleep(for: .seconds(1.6)); model.shareWorkout = WorkoutShareBox(id: id) }
+            }
+        }
+        .sheet(item: $model.shareWorkout) { b in PostWorkoutShareSheet(workoutId: b.id).environment(chats) }
+        .fullScreenCover(isPresented: $onboarding) {
+            OnboardingGoalFlow { onboarding = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: .oxionFocusChanged)) { _ in
             withAnimation { focusHideFeed = OxFocus.hideFeed }
-            if focusHideFeed && model.selectedTab == .feed { model.selectedTab = .home }
+            if focusHideFeed && model.selectedTab == .feed && model.communitySeg == 0 { model.communitySeg = 1 }
             chats.focusChanged()
         }
         .onReceive(NotificationCenter.default.publisher(for: .oxionShake)) { _ in

@@ -108,7 +108,7 @@ enum API {
     private static func quiet(_ req: URLRequest) -> Bool {
         if req.httpMethod == "GET" { return true }
         let p = req.url?.path ?? ""
-        return p.range(of: "/(read|typing|seen|views?|ping|presence|like|react|reaction|heartbeat|log|traffic|push|voip|pin)", options: .regularExpression) != nil
+        return p.range(of: "/(read|typing|seen|views?|ping|presence|like|react|reaction|heartbeat|log|traffic|push|voip|pin|metrics|live)", options: .regularExpression) != nil
     }
 
     private static func send<T: Decodable>(_ req: URLRequest, consentAsked: Bool = false) async throws -> T {

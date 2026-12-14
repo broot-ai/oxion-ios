@@ -71,6 +71,20 @@ struct ChatCard: View {
                     metric("\(c?["sets"]?.int ?? 0)", "подходов")
                     if let v = c?["volume"]?.int, v > 0 { metric("\(v)", "кг объём") }
                 }
+                // тренер назначил тренировку — начать прямо из чата
+                if kind == "plan", !mine, let wid = c?["wid"]?.int {
+                    Button {
+                        Haptic.tap(.medium)
+                        NotificationCenter.default.post(name: .oxionOpenRoute, object: "w/\(wid)")
+                    } label: {
+                        Label("Начать", systemImage: "play.fill")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity).padding(.vertical, 9)
+                            .foregroundStyle(Color.onLime).background(Color.lime, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
             }
         case "record":
             VStack(alignment: .leading, spacing: 4) {

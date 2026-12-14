@@ -18,6 +18,10 @@ struct HomeView: View {
     @State private var showVision = false
 
     @State private var ringsInfo = false
+    @State private var today = TodayStore()
+    @State private var promo = false
+    @State private var widgetHowTo = false
+    @State private var showFriends = false
     private var goal: Int { max(1, model.me?.weekGoal ?? 3) }
 
     var body: some View {
@@ -25,20 +29,25 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                    weekBlock.reassembles(1)
-                    HomeMuscleCard().reassembles(2)
-                    Group {
-                        if model.me?.mode == "trainer" {
-                            HomeTrainerCard()
-                        } else {
-                            HomeSessionCard { openTrainer = $0 }
-                        }
+                    // 1. главное: что делать сегодня и кнопка «Начать»
+                    TodayHeroCard(store: today, onNew: { newWorkout = true }, onOpen: { openWorkout = $0 })
+                        .reassembles(1)
+                    if model.me?.mode == "trainer" { HomeTrainerCard().reassembles(2) }
+                    // 2. кольца и серия-огонь
+                    RingsStreakRow(store: today, goal: goal) { ringsInfo = true }
+                        .reassembles(3)
+                    if promo {
+                        WidgetPromoCard(onOpen: { widgetHowTo = true }, onClose: { WidgetPromo.dismiss(); withAnimation { promo = false } })
+                            .transition(.scale.combined(with: .opacity))
                     }
-                    .reassembles(3)
-                    todaySquares
-                    if model.me?.mode != "trainer" { featuredBlock.reassembles(5) }
+                    // 3. друзья — мостик к общению
+                    FriendsTodayStrip(data: today.friends) { showFriends = true }
+                        .reassembles(4)
+                    // остальное — ниже, тише
+                    Text("Ещё").font(.title3.weight(.semibold)).padding(.top, 6)
+                    HomeMuscleCard().reassembles(5)
+                    if model.me?.mode != "trainer" { HomeSessionCard { openTrainer = $0 }.reassembles(6) }
                     quickCards.reassembles(7)
-                    todayBlock.reassembles(8)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 30)
@@ -71,6 +80,9 @@ struct HomeView: View {
             .reassemblyRefreshable { await load() }
             .task { await load() }
             .onOxionRefresh { await load() }
+            .onAppear { promo = WidgetPromo.pending }
+            .sheet(isPresented: $widgetHowTo) { WidgetHowToSheet().onDisappear { promo = WidgetPromo.pending } }
+            .sheet(isPresented: $showFriends) { NavigationStack { FriendsActivityView().navigationTitle("Друзья") } }
             .sheet(isPresented: $ringsInfo) { RingsDetailSheet(rings: todayRings) }
         }
     }
@@ -433,6 +445,8 @@ struct HomeView: View {
     // MARK: загрузка
 
     private func load() async {
+        await today.load()
+        stats = today.stats
         let cal = Calendar(identifier: .iso8601)
         let now = Date()
         let ws = cal.dateInterval(of: .weekOfYear, for: now)?.start ?? now

@@ -39,6 +39,7 @@ enum OxAlarms {
             ScreenLock.shared.handle(e)
             if e == .finished { GameHub.shared.workoutFinished(s) }
             GymVisits.workoutEvent(e, s)
+            LiveTogether.event(e, s)
             if e == .started { FX.play(.energyPulse) }
             if e == .finished { FX.play(.confetti) }
         }
