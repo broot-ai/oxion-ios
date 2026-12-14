@@ -61,6 +61,9 @@ jobs:
           test -d "$APP" || { echo "Oxion.app не найден"; exit 1; }
           ls "$APP/PlugIns" || echo "виджета нет в сборке"
           # подпись без сертификата, но с правами App Group — Sideloadly переподпишет своим Apple ID
+          # проверка описания виджета: без NSExtensionPointIdentifier iPhone откажется ставить приложение
+          echo "== Info.plist виджета =="; plutil -p "$APP/PlugIns/OxionWidget.appex/Info.plist" || true
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APP/PlugIns/OxionWidget.appex/Info.plist" | grep -qx "com.apple.widgetkit-extension" || { echo "error: у виджета нет NSExtensionPointIdentifier" | tee -a build.log; exit 1; }
           if [ -d "$APP/PlugIns/OxionWidget.appex" ]; then
             codesign --force --sign - --entitlements OxionWidget/OxionWidget.entitlements "$APP/PlugIns/OxionWidget.appex"
           fi
