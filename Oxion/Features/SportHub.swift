@@ -222,14 +222,30 @@ struct RingsStreakRow: View {
                 }
                 Text(store.streak == 0 ? "Начните серию на этой неделе" : "\(RU.plural(store.streak, "неделя", "недели", "недель")) подряд с целью")
                     .font(.caption).foregroundStyle(Color.oxHint).lineLimit(2)
-                WeekPills(done: Set(store.stats?.daysDone ?? []))
-                    .scaleEffect(0.8, anchor: .leading)
-                    .frame(height: 22)
+                weekDots.padding(.top, 4)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .aspectRatio(1, contentMode: .fit)
             .oxCardBG(26)
+        }
+    }
+}
+
+extension RingsStreakRow {
+    /// дни этой недели: зелёный — была тренировка, обводка — сегодня
+    var weekDots: some View {
+        let cal = Calendar(identifier: .iso8601)
+        let ws = cal.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let done = Set(store.stats?.daysDone ?? [])
+        return HStack(spacing: 5) {
+            ForEach(0..<7, id: \.self) { i in
+                let d = cal.date(byAdding: .day, value: i, to: ws) ?? .now
+                Circle()
+                    .fill(done.contains(RU.dayFormatter.string(from: d)) ? Color.lime : Color.primary.opacity(0.12))
+                    .frame(width: 11, height: 11)
+                    .overlay { if cal.isDateInToday(d) { Circle().stroke(Color.lime, lineWidth: 1.5).padding(-2.5) } }
+            }
         }
     }
 }
