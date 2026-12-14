@@ -29,24 +29,25 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                    // 1. главное: что делать сегодня и кнопка «Начать»
-                    TodayHeroCard(store: today, onNew: { newWorkout = true }, onOpen: { openWorkout = $0 })
-                        .reassembles(1)
-                    if model.me?.mode == "trainer" { HomeTrainerCard().reassembles(2) }
-                    // 2. кольца и серия-огонь
+                    // главное в OXION — найти тренера
+                    searchBar.reassembles(1)
+                    // что сегодня: одна строка, без огромных блоков
+                    TodayRowCard(store: today, onNew: { newWorkout = true }, onOpen: { openWorkout = $0 })
+                        .reassembles(2)
+                    if model.me?.mode == "trainer" {
+                        HomeTrainerCard().reassembles(3)
+                    } else {
+                        featuredBlock.reassembles(3)
+                        HomeSessionCard { openTrainer = $0 }.reassembles(4)
+                    }
                     RingsStreakRow(store: today, goal: goal) { ringsInfo = true }
-                        .reassembles(3)
+                        .reassembles(5)
                     if promo {
                         WidgetPromoCard(onOpen: { widgetHowTo = true }, onClose: { WidgetPromo.dismiss(); withAnimation { promo = false } })
-                            .transition(.scale.combined(with: .opacity))
+                            .transition(.opacity)
                     }
-                    // 3. друзья — мостик к общению
                     FriendsTodayStrip(data: today.friends) { showFriends = true }
-                        .reassembles(4)
-                    // остальное — ниже, тише
-                    Text("Ещё").font(.title3.weight(.semibold)).padding(.top, 6)
-                    HomeMuscleCard().reassembles(5)
-                    if model.me?.mode != "trainer" { HomeSessionCard { openTrainer = $0 }.reassembles(6) }
+                        .reassembles(6)
                     quickCards.reassembles(7)
                 }
                 .padding(.horizontal, 16)

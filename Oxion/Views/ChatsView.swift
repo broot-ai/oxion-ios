@@ -775,7 +775,7 @@ struct ChatView: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
             // спорт в чате: кто сейчас тренируется, «Тренируемся вместе», лидеры недели
             .safeAreaInset(edge: .top, spacing: 0) {
-                if loaded, peer != nil { ChatSportBar(chatId: chatId, isChannel: peer?.group == "channel") }
+                if loaded, peer != nil { ChatSportBar(chatId: chatId, isChannel: peer?.group == "channel", isGroup: peer?.group == "group") }
             }
             .overlay(alignment: .top) {
                 LinearGradient(colors: [Color.black.opacity(0.32), Color.black.opacity(0.12), .clear],

@@ -103,10 +103,19 @@ struct FeedView: View {
     @State private var path: [FeedRoute] = []
     @State private var compose: ComposeRequest?
 
-    private let tabs: [(String, String)] = [("foryou", "Для вас"), ("following", "Подписки"), ("city", "Мой город")]
+    private let tabs: [(String, String)] = [("foryou", "Для вас"), ("following", "Подписки"), ("city", "Город"), ("challenges", "Челленджи")]
 
     var body: some View {
         NavigationStack(path: $path) {
+            Group {
+            if store.tab == "challenges" {
+                // «Сообщество» → Челленджи: те же вкладки сверху, ниже — список челленджей
+                VStack(spacing: 0) {
+                    tabBar
+                    Divider().overlay(Color.primary.opacity(0.06))
+                    ChallengesView()
+                }
+            } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     tabBar
@@ -149,8 +158,10 @@ struct FeedView: View {
                 }
                 .padding(.bottom, 30)
             }
+            }
+            }
             .background(Color.oxBg)
-            .navigationTitle("Лента")
+            .navigationTitle("Сообщество")
             .onAppear { CrashReporter.mark("feed") }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,7 +196,10 @@ struct FeedView: View {
             .task { if store.items.isEmpty { await store.load(reset: true) } }
             .onChange(of: store.tab) {
                 Haptic.tap(.soft)
-                Task { await store.load(reset: true) }
+                if store.tab != "challenges" { Task { await store.load(reset: true) } }
+            }
+            .onChange(of: model.communitySeg, initial: true) {
+                if model.communitySeg == 2 { store.tab = "challenges"; model.communitySeg = 0 }
             }
         }
         .environment(\.feedPush) { path.append($0) }
@@ -195,7 +209,7 @@ struct FeedView: View {
         HStack(spacing: 0) {
             ForEach(tabs, id: \.0) { t in
                 Button {
-                    if store.tab == t.0 { Task { await store.load(reset: true) } }
+                    if store.tab == t.0 && t.0 != "challenges" { Task { await store.load(reset: true) } }
                     store.tab = t.0
                 } label: {
                     VStack(spacing: 8) {

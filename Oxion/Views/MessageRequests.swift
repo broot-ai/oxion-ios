@@ -209,7 +209,7 @@ struct RequestsInfoSheet: View {
             }
             VStack(spacing: 12) {
                 Button { dismiss() } label: {
-                    Text("OK").font(.headline)
+                    Text("Понятно").font(.headline)
                         .foregroundStyle(Color(.systemBackground))
                         .frame(maxWidth: .infinity).frame(height: 54)
                         .background(Color.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

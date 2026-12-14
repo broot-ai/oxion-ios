@@ -36,8 +36,45 @@ struct DiaryView: View {
     @State private var filter: String?          // группа мышц
     @State private var day: String?             // выбранный день в календаре
     @State private var busy = false
+    @State private var engine = WorkoutEngine.shared
+    @Environment(AppModel.self) private var appModel
 
     private var todayStr: String { RU.dayFormatter.string(from: Date()) }
+
+    /// «Начать тренировку» над меню; если тренировка уже идёт — «Продолжить»
+    private var startBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                Haptic.tap(.medium)
+                if engine.state != nil { appModel.handle(route: "workout") }
+                else { newPreset = NewWorkoutPreset(date: Date()) }
+            } label: {
+                Label(engine.state != nil ? "Продолжить: \(engine.state?.title ?? "")" : "Начать тренировку",
+                      systemImage: engine.state != nil ? "arrow.forward.circle.fill" : "play.fill")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 15)
+                    .foregroundStyle(Color.onLime)
+                    .background(Color.lime, in: Capsule())
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+            }
+            .buttonStyle(.plain)
+            Button {
+                Haptic.tap(.light)
+                appModel.sheet = .run
+            } label: {
+                Image(systemName: "figure.run")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 52, height: 52)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Пробежка с GPS")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+    }
 
     var body: some View {
         NavigationStack {
@@ -108,6 +145,8 @@ struct DiaryView: View {
                 .animation(.smooth(duration: 0.3), value: filter)
                 .animation(.smooth(duration: 0.3), value: day)
             }
+            // главная кнопка — внизу, над меню вкладок
+            .safeAreaInset(edge: .bottom, spacing: 0) { startBar }
             .navigationTitle("Дневник")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $openWorkout) { id in

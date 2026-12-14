@@ -74,7 +74,7 @@ targets:
           - CFBundleURLName: ru.oxion.app
             CFBundleURLSchemes:
               - oxion
-        NSCameraUsageDescription: Oxion использует камеру для видеозвонков, фото и видео в ленте и чатах.
+        NSCameraUsageDescription: Камера нужна, чтобы снимать фото и видео для чатов и ленты, звонить по видео и сканировать QR-коды тренеров и залов.
         NSMicrophoneUsageDescription: Oxion использует микрофон для звонков, голосовых и видеосообщений.
         NSPhotoLibraryUsageDescription: Oxion открывает галерею, чтобы вы могли загрузить фото и видео.
         NFCReaderUsageDescription: OXION читает и записывает NFC-метки, чтобы отметить вход и выход из зала.

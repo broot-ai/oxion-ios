@@ -659,7 +659,7 @@ struct FoodSubView: View {
         .onChange(of: phase) { if phase == .active && waitingPay, let s = sub { Task { await check(s) } } }
         .alert("Сменить тариф?", isPresented: Binding(get: { quote != nil }, set: { if !$0 { quote = nil } })) {
             Button("Отмена", role: .cancel) {}
-            Button("Подтвердить") { if let q = quote, let s = sub { Task { await change(s, q.0) } } }
+            Button("Сменить тариф") { if let q = quote, let s = sub { Task { await change(s, q.0) } } }
         } message: {
             if let q = quote {
                 Text("Остаток текущего тарифа: \(FD.rub(q.1.creditKop)). \(q.0.title) на \(q.1.daysLeft) дн.: \(FD.rub(q.1.costKop)). " +

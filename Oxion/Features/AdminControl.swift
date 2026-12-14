@@ -243,7 +243,7 @@ struct AdminUserDetail: View {
     }
     private func load() async { d = try? await API.call("/admin/ctl/users/\(id)") }
     private func ask(_ action: String, _ title: String, _ msg: String, done: String, destructive: Bool = false) {
-        OxAlert.confirm(icon: destructive ? "nosign" : "questionmark.circle.fill", title: title, message: msg, action: "Да", destructive: destructive) {
+        OxAlert.confirm(icon: destructive ? "nosign" : "questionmark.circle.fill", title: title, message: msg, action: ["logout": "Завершить сессии", "ban": "Заблокировать"][action] ?? "Выполнить", destructive: destructive) {
             act(action, done: done)
         }
     }

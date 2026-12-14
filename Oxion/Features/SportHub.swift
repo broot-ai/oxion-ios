@@ -172,6 +172,47 @@ struct TodayHeroCard: View {
     }
 }
 
+/// «Сегодня» одной строкой: что по плану и кнопка
+struct TodayRowCard: View {
+    let store: TodayStore
+    var onNew: () -> Void
+    var onOpen: (Int) -> Void
+    @Environment(AppModel.self) private var model
+    @State private var engine = WorkoutEngine.shared
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: engine.state != nil ? "waveform.path.ecg" : (store.doneToday ? "checkmark" : "dumbbell.fill"))
+                .font(.headline)
+                .foregroundStyle(Color.onLime)
+                .frame(width: 44, height: 44)
+                .background(Color.lime, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(engine.state != nil ? "Идёт тренировка" : (store.planned != nil ? "По плану сегодня" : (store.doneToday ? "Сегодня сделано" : "Сегодня")))
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.oxHint)
+                Text(engine.state?.title ?? (store.planned.map { $0.title?.isEmpty == false ? $0.title! : "Тренировка" } ?? (store.doneToday ? "Отличная работа!" : "Свободный день")))
+                    .font(.headline).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button {
+                Haptic.tap(.medium)
+                if engine.state != nil { model.handle(route: "workout") }
+                else if let p = store.planned { onOpen(p.id) }
+                else { onNew() }
+            } label: {
+                Text(engine.state != nil ? "Продолжить" : (store.planned != nil ? "Начать" : "Записать"))
+                    .font(.subheadline.bold())
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .foregroundStyle(Color.onLime)
+                    .background(Color.lime, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .oxCardBG(22)
+    }
+}
+
 private extension String {
     func ifEmpty(_ s: String) -> String { isEmpty ? s : self }
 }
@@ -201,13 +242,13 @@ struct RingsStreakRow: View {
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Color.oxHint)
                     }
                     ActivityRings(rings: TodayRings.make(store.stats, goal: goal))
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, 18)
                 }
-                .padding(14)
+                .padding(12)
                 .frame(maxWidth: .infinity)
-                .aspectRatio(1, contentMode: .fit)
-                .oxCardBG(26)
+                .frame(height: 150)
+                .oxCardBG(24)
             }
             .buttonStyle(.plain)
 
@@ -215,19 +256,19 @@ struct RingsStreakRow: View {
                 Text("Серия").font(.headline)
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom, spacing: 2) {
-                    AnimatedFire(size: 56).frame(width: 40, height: 50)
+                    AnimatedFire(size: 44).frame(width: 30, height: 38)
                     Text("\(store.streak)")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
                         .contentTransition(.numericText())
                 }
                 Text(store.streak == 0 ? "Начните серию на этой неделе" : "\(RU.plural(store.streak, "неделя", "недели", "недель")) подряд с целью")
                     .font(.caption).foregroundStyle(Color.oxHint).lineLimit(2)
                 weekDots.padding(.top, 4)
             }
-            .padding(14)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .aspectRatio(1, contentMode: .fit)
-            .oxCardBG(26)
+            .frame(height: 150)
+            .oxCardBG(24)
         }
     }
 }
@@ -653,6 +694,8 @@ struct ChatSport: Decodable, Equatable {
 struct ChatSportBar: View {
     let chatId: Int
     var isChannel: Bool
+    /// кнопки «Лидеры» и «Вместе» — только в группах; в личных чатах — лишь плашка, когда собеседник тренируется
+    var isGroup = true
     var preset: ChatSport? = nil
     @Environment(AppModel.self) private var model
     @State private var data: ChatSport?
@@ -664,6 +707,7 @@ struct ChatSportBar: View {
         if !isChannel {
             VStack(spacing: 6) {
                 ForEach(data?.live ?? []) { l in liveRow(l) }
+                if isGroup {
                 HStack(spacing: 8) {
                     chip("trophy.fill", leaderTitle) { leaders = true; Metrics.track("leaders_open") }
                     if !(data?.live.contains { $0.me == true } ?? false) {
@@ -675,6 +719,7 @@ struct ChatSportBar: View {
                         }
                     }
                     Spacer(minLength: 0)
+                }
                 }
             }
             .padding(.horizontal, 12)

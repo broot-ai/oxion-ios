@@ -239,7 +239,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
 
     private func spawnRope() {
         let r = JumpRope(scene: self, handleA: texture("gear_rope1_handle_a"), handleB: texture("gear_rope1_handle_b"),
-                         at: CGPoint(x: .random(in: 0.2...0.8) * size.width, y: size.height + 60))
+                         at: CGPoint(x: .random(in: 0.1...0.3) * size.width, y: size.height + 60))
         ropes.append(r)
     }
 
@@ -290,16 +290,23 @@ private final class JumpRope {
     private let cord = SKShapeNode()
     private let glow = SKShapeNode()
 
+    /// верхний конец рукоятки (откуда выходит шнур) в координатах сцены
+    private static func tip(_ h: SKSpriteNode, in scene: SKNode) -> CGPoint {
+        h.convert(CGPoint(x: 0, y: h.size.height * 0.5), to: scene)
+    }
+
     init(scene: SKScene, handleA: SKTexture, handleB: SKTexture, at p: CGPoint) {
         self.scene = scene
-        let hw = scene.size.width * 0.11
+        // рукоятки вертикальные, шнур выходит сверху
+        let hh = scene.size.width * 0.19
         func handle(_ t: SKTexture) -> SKSpriteNode {
-            let n = SKSpriteNode(texture: t, size: CGSize(width: hw, height: hw * t.size().height / max(1, t.size().width)))
-            let body = SKPhysicsBody(rectangleOf: CGSize(width: n.size.width * 0.55, height: n.size.height * 0.92))
-            body.density = 1.4
-            body.friction = 0.6
-            body.restitution = 0.2
-            body.angularDamping = 0.2
+            let n = SKSpriteNode(texture: t, size: CGSize(width: hh * t.size().width / max(1, t.size().height), height: hh))
+            let body = SKPhysicsBody(rectangleOf: CGSize(width: n.size.width * 0.9, height: n.size.height * 0.94))
+            body.density = 1.2
+            body.friction = 0.7
+            body.restitution = 0.15
+            body.angularDamping = 0.4
+            body.linearDamping = 0.2
             body.categoryBitMask = Cat.gear
             body.collisionBitMask = Cat.gear | Cat.floor
             body.contactTestBitMask = Cat.gear | Cat.floor
@@ -311,85 +318,90 @@ private final class JumpRope {
         a = handle(handleA)
         b = handle(handleB)
 
-        // трос: звенья по дуге, соединённые шарнирами
-        let segments = 16
-        let seg: CGFloat = scene.size.width * 0.032
-        let start = CGPoint(x: p.x - CGFloat(segments) * seg * 0.35, y: p.y)
-        a.position = CGPoint(x: start.x, y: start.y - a.size.height * 0.45)
-        a.zRotation = .random(in: -0.4...0.4)
+        let segments = 12
+        let seg: CGFloat = scene.size.width * 0.05
+        // рукоятка A: наклон, верхний конец — начало шнура
+        a.zRotation = .random(in: -0.5...0.5)
+        a.position = p
         scene.addChild(a)
         var prev: SKNode = a
-        var prevAnchor = CGPoint(x: a.position.x, y: a.position.y + a.size.height * 0.48)
+        var anchor = Self.tip(a, in: scene)
+        // шнур — провисшая дуга вправо, каждый раз немного другая
+        let sag = CGFloat.random(in: 0.6...1.2) * seg * 2.2
         for i in 0..<segments {
-            let t = CGFloat(i) / CGFloat(segments - 1)
-            // начальная форма — провисшая дуга, каждый раз немного другая
-            let x = start.x + CGFloat(i) * seg * 0.7
-            let y = start.y + 40 * sin(t * .pi) * .random(in: 0.6...1.4)
+            let t = CGFloat(i + 1) / CGFloat(segments + 1)
             let l = SKNode()
-            l.position = CGPoint(x: x, y: y)
-            let body = SKPhysicsBody(circleOfRadius: seg * 0.22)
-            body.density = 0.6
-            body.friction = 0.3
-            body.linearDamping = 0.35
-            body.angularDamping = 0.6
+            l.position = CGPoint(x: anchor.x + seg * 0.95, y: Self.tip(a, in: scene).y + seg * 0.6 - sag * sin(t * .pi) + CGFloat(i) * 0)
+            // держим шаг между звеньями ровным
+            let dx = l.position.x - anchor.x, dy = l.position.y - anchor.y
+            let k = seg / max(1, hypot(dx, dy))
+            l.position = CGPoint(x: anchor.x + dx * k, y: anchor.y + dy * k)
+            let body = SKPhysicsBody(circleOfRadius: seg * 0.18)
+            body.density = 0.5
+            body.friction = 0.4
+            body.linearDamping = 0.8
+            body.angularDamping = 1.0
             body.categoryBitMask = Cat.rope
             body.collisionBitMask = Cat.gear | Cat.floor
             body.contactTestBitMask = 0
             l.physicsBody = body
             scene.addChild(l)
-            let j = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: body, anchor: prevAnchor)
-            j.frictionTorque = 0.002
+            let j = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: body, anchor: anchor)
             scene.physicsWorld.add(j)
             joints.append(j)
             links.append(l)
             prev = l
-            prevAnchor = l.position
+            anchor = l.position
         }
-        b.position = CGPoint(x: prevAnchor.x + 4, y: prevAnchor.y - b.size.height * 0.45)
-        b.zRotation = .random(in: -0.4...0.4)
+        // рукоятка B: её верхний конец ровно в последнем звене
+        b.zRotation = .random(in: -0.5...0.5)
+        b.position = .zero
+        let rot = b.zRotation
+        let tipOffset = CGPoint(x: -sin(rot) * b.size.height * 0.5, y: cos(rot) * b.size.height * 0.5)
+        b.position = CGPoint(x: anchor.x - tipOffset.x, y: anchor.y - tipOffset.y)
         scene.addChild(b)
-        let jb = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: b.physicsBody!, anchor: prevAnchor)
+        let jb = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: b.physicsBody!, anchor: anchor)
         scene.physicsWorld.add(jb)
         joints.append(jb)
 
-        // шнур: лаймовая линия с мягким свечением
         let lime = UIColor(red: 0.71, green: 1.0, blue: 0.0, alpha: 1)
-        glow.strokeColor = lime.withAlphaComponent(0.28)
-        glow.lineWidth = seg * 0.42
+        glow.strokeColor = lime.withAlphaComponent(0.22)
+        glow.lineWidth = seg * 0.32
         glow.lineCap = .round
-        glow.glowWidth = 3
+        glow.lineJoin = .round
         glow.zPosition = 10
         cord.strokeColor = lime
-        cord.lineWidth = seg * 0.16
+        cord.lineWidth = max(2, seg * 0.12)
         cord.lineCap = .round
         cord.lineJoin = .round
+        cord.isAntialiased = true
         cord.zPosition = 10.5
         scene.addChild(glow)
         scene.addChild(cord)
 
-        // разлёт рукояток — трос сразу оживает
-        a.physicsBody?.velocity = CGVector(dx: .random(in: -120 ... -30), dy: .random(in: -80...40))
-        b.physicsBody?.velocity = CGVector(dx: .random(in: 30...120), dy: .random(in: -80...40))
-        a.physicsBody?.angularVelocity = .random(in: -3...3)
-        b.physicsBody?.angularVelocity = .random(in: -3...3)
+        // лёгкий разлёт рукояток — трос сразу оживает
+        a.physicsBody?.velocity = CGVector(dx: .random(in: -60 ... -10), dy: .random(in: -60...20))
+        b.physicsBody?.velocity = CGVector(dx: .random(in: 10...60), dy: .random(in: -60...20))
+        a.physicsBody?.angularVelocity = .random(in: -1.5...1.5)
+        b.physicsBody?.angularVelocity = .random(in: -1.5...1.5)
         redraw()
     }
 
     /// самая высокая точка скакалки — если и она ниже экрана, скакалку убираем
     var highestY: CGFloat { max(a.position.y, b.position.y, links.map(\.position.y).max() ?? 0) }
 
-    /// плавная кривая через звенья
+    /// плавная кривая (Катмулл — Ром) через концы рукояток и звенья
     func redraw() {
-        let top = { (h: SKSpriteNode) in h.convert(CGPoint(x: 0, y: h.size.height * 0.48), to: h.scene ?? h) }
-        var pts = [top(a)] + links.map(\.position) + [top(b)]
-        if pts.count < 3 { pts = pts + pts }
+        guard let sc = scene else { return }
+        let pts = [Self.tip(a, in: sc)] + links.map(\.position) + [Self.tip(b, in: sc)]
         let path = CGMutablePath()
         path.move(to: pts[0])
-        for i in 1..<pts.count - 1 {
-            let mid = CGPoint(x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2)
-            path.addQuadCurve(to: mid, control: pts[i])
+        for i in 0..<(pts.count - 1) {
+            let p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(pts.count - 1, i + 2)]
+            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+            path.addCurve(to: p2, control1: c1, control2: c2)
         }
-        path.addLine(to: pts[pts.count - 1])
         cord.path = path
         glow.path = path
     }
