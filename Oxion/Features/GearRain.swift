@@ -111,6 +111,25 @@ private enum Gear: CaseIterable {
     var big: Bool { self == .barbell || self == .dumbbellBar }
 }
 
+/// выпуклые контуры предметов (доли размера картинки, центр — 0,0): простые тела не дрожат в куче
+private enum GearHull {
+    static let points: [String: [(CGFloat, CGFloat)]] = [
+        "gear_barbell": [(0.446, 0.299), (0.378, 0.368), (-0.420, 0.496), (-0.499, 0.132), (-0.430, -0.303), (0.320, -0.491), (0.436, -0.436), (0.498, -0.111)],
+        "gear_belt": [(0.445, 0.402), (0.272, 0.484), (-0.209, 0.417), (-0.497, 0.148), (-0.465, -0.277), (-0.197, -0.490), (0.111, -0.433), (0.497, -0.060)],
+        "gear_dumbbell_10": [(0.338, 0.465), (0.206, 0.492), (-0.444, 0.078), (-0.497, -0.160), (-0.366, -0.410), (-0.184, -0.492), (0.494, 0.078), (0.472, 0.301)],
+        "gear_dumbbell_5": [(0.396, 0.441), (0.247, 0.483), (-0.446, 0.032), (-0.487, -0.213), (-0.389, -0.424), (-0.241, -0.487), (0.439, -0.023), (0.490, 0.230)],
+        "gear_dumbbell_7": [(0.397, 0.455), (0.262, 0.487), (-0.440, 0.156), (-0.492, -0.175), (-0.433, -0.379), (-0.298, -0.494), (0.433, -0.111), (0.496, 0.194)],
+        "gear_dumbbell_bar": [(0.435, 0.124), (-0.188, 0.448), (-0.365, 0.497), (-0.496, 0.265), (-0.423, -0.105), (0.174, -0.428), (0.372, -0.493), (0.495, -0.219)],
+        "gear_glove_l": [(0.489, 0.223), (0.207, 0.479), (-0.120, 0.479), (-0.304, 0.411), (-0.489, 0.243), (-0.391, -0.081), (-0.185, -0.484), (0.402, -0.348)],
+        "gear_glove_r": [(0.169, 0.475), (-0.123, 0.495), (-0.396, 0.424), (-0.494, -0.378), (-0.130, -0.480), (0.104, -0.475), (0.357, -0.043), (0.487, 0.338)],
+        "gear_kettlebell_16": [(0.487, -0.212), (0.430, 0.368), (0.143, 0.491), (-0.306, 0.466), (-0.496, 0.306), (-0.443, -0.306), (-0.218, -0.478), (0.267, -0.459)],
+        "gear_kettlebell_24": [(0.493, -0.191), (0.351, 0.407), (0.115, 0.497), (-0.347, 0.441), (-0.496, 0.287), (-0.424, -0.340), (-0.136, -0.495), (0.325, -0.425)],
+        "gear_plate_15": [(0.380, 0.321), (0.060, 0.496), (-0.337, 0.383), (-0.497, 0.042), (-0.408, -0.277), (-0.057, -0.489), (0.318, -0.386), (0.494, -0.049)],
+        "gear_plate_20": [(0.393, 0.284), (0.087, 0.490), (-0.282, 0.419), (-0.487, 0.119), (-0.409, -0.268), (-0.096, -0.481), (0.276, -0.429), (0.487, -0.119)],
+        "gear_shaker": [(0.025, 0.498), (-0.212, 0.380), (-0.477, -0.449), (0.066, -0.488), (0.491, 0.273), (0.432, 0.439)],
+    ]
+}
+
 private enum Cat {
     static let gear: UInt32 = 1 << 0
     static let rope: UInt32 = 1 << 1
@@ -174,13 +193,16 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         return t
     }
 
-    /// тело по контуру картинки: считаем один раз на вид и размер-ступеньку, дальше копируем
+    /// тело — выпуклый многоугольник по контуру предмета (до 8 вершин): стабильно лежит в куче и не дрожит
     private func body(for g: Gear, size s: CGSize) -> SKPhysicsBody? {
-        let key = "\(g.image)-\(Int(s.width / 8))"
-        if let b = bodies[key] { return b.copy() as? SKPhysicsBody }
-        let b = SKPhysicsBody(texture: texture(g.image), alphaThreshold: 0.5, size: s)
-        bodies[key] = b
-        return b.copy() as? SKPhysicsBody
+        guard let pts = GearHull.points[g.image], pts.count >= 3 else { return SKPhysicsBody(rectangleOf: s) }
+        let path = CGMutablePath()
+        for (i, p) in pts.enumerated() {
+            let q = CGPoint(x: p.0 * s.width * 0.96, y: p.1 * s.height * 0.96)
+            if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+        }
+        path.closeSubpath()
+        return SKPhysicsBody(polygonFrom: path)
     }
 
     private func pickGear() -> Gear {
@@ -210,11 +232,12 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         b.friction = g.friction
         b.restitution = g.restitution
         b.linearDamping = .random(in: g.damping)
-        b.angularDamping = .random(in: 0.05...0.3)
+        b.angularDamping = .random(in: 0.2...0.5)
         b.categoryBitMask = Cat.gear
         b.collisionBitMask = Cat.gear | Cat.rope | Cat.floor
         b.contactTestBitMask = Cat.gear | Cat.floor
-        b.usesPreciseCollisionDetection = g == .barbell
+        // быстрые предметы не «проходят» друг сквозь друга
+        b.usesPreciseCollisionDetection = true
         node.physicsBody = b
         node.userData = ["heft": g.heft]
         addChild(node)
@@ -271,6 +294,27 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
             return false
         }
         for r in ropes { r.redraw() }
+        settle(t)
+    }
+
+    /// улёгшиеся предметы «засыпают» (становятся неподвижными): куча не трясётся и не проваливается
+    private func settle(_ t: TimeInterval) {
+        for n in children {
+            guard let b = n.physicsBody, b.isDynamic, b.categoryBitMask == Cat.gear, n.position.y < size.height * 0.75 else { continue }
+            let still = hypot(b.velocity.dx, b.velocity.dy) < 14 && abs(b.angularVelocity) < 0.35
+            if still {
+                let since = (n.userData?["rest"] as? TimeInterval) ?? t
+                if n.userData == nil { n.userData = [:] }
+                n.userData?["rest"] = since
+                if t - since > 0.35 {
+                    b.velocity = .zero
+                    b.angularVelocity = 0
+                    b.isDynamic = false
+                }
+            } else {
+                n.userData?["rest"] = nil
+            }
+        }
     }
 
     // удар двух предметов — короткая вибрация по силе удара и тяжести
@@ -295,6 +339,7 @@ private final class JumpRope {
     private let b: SKSpriteNode
     private let cord = SKShapeNode()
     private let glow = SKShapeNode()
+    private let shine = SKShapeNode()
 
     /// верхний конец рукоятки (откуда выходит шнур) в координатах сцены
     private static func tip(_ h: SKSpriteNode, in scene: SKNode) -> CGPoint {
@@ -304,7 +349,7 @@ private final class JumpRope {
     init(scene: SKScene, handleA: SKTexture, handleB: SKTexture, at p: CGPoint) {
         self.scene = scene
         // рукоятки вертикальные, шнур выходит сверху
-        let hh = scene.size.width * 0.19
+        let hh = scene.size.width * 0.17
         func handle(_ t: SKTexture) -> SKSpriteNode {
             let n = SKSpriteNode(texture: t, size: CGSize(width: hh * t.size().width / max(1, t.size().height), height: hh))
             let body = SKPhysicsBody(rectangleOf: CGSize(width: n.size.width * 0.9, height: n.size.height * 0.94))
@@ -345,8 +390,8 @@ private final class JumpRope {
             let body = SKPhysicsBody(circleOfRadius: seg * 0.18)
             body.density = 0.5
             body.friction = 0.4
-            body.linearDamping = 0.8
-            body.angularDamping = 1.0
+            body.linearDamping = 1.2
+            body.angularDamping = 2.0
             body.categoryBitMask = Cat.rope
             body.collisionBitMask = Cat.gear | Cat.floor
             body.contactTestBitMask = 0
@@ -370,18 +415,25 @@ private final class JumpRope {
         scene.physicsWorld.add(jb)
         joints.append(jb)
 
-        let lime = UIColor(red: 0.71, green: 1.0, blue: 0.0, alpha: 1)
-        glow.strokeColor = lime.withAlphaComponent(0.22)
-        glow.lineWidth = seg * 0.32
+        // шнур — глянцевая трубка, как на рукоятках: тёмный край, лаймовое тело, блик по центру
+        let w = a.size.width * 0.24
+        glow.strokeColor = UIColor(red: 0.16, green: 0.36, blue: 0.0, alpha: 1)
+        glow.lineWidth = w * 1.25
         glow.lineCap = .round
         glow.lineJoin = .round
         glow.zPosition = 10
-        cord.strokeColor = lime
-        cord.lineWidth = max(2, seg * 0.12)
+        cord.strokeColor = UIColor(red: 0.55, green: 0.93, blue: 0.10, alpha: 1)
+        cord.lineWidth = w
         cord.lineCap = .round
         cord.lineJoin = .round
         cord.isAntialiased = true
-        cord.zPosition = 10.5
+        cord.zPosition = 10.2
+        shine.strokeColor = UIColor(red: 0.88, green: 1.0, blue: 0.7, alpha: 0.75)
+        shine.lineWidth = max(1, w * 0.22)
+        shine.lineCap = .round
+        shine.lineJoin = .round
+        shine.zPosition = 10.4
+        scene.addChild(shine)
         scene.addChild(glow)
         scene.addChild(cord)
 
@@ -410,6 +462,9 @@ private final class JumpRope {
         }
         cord.path = path
         glow.path = path
+        // блик чуть смещён вверх-влево — объём трубки
+        var tr = CGAffineTransform(translationX: -cord.lineWidth * 0.18, y: cord.lineWidth * 0.18)
+        shine.path = path.copy(using: &tr)
     }
 
     func remove() {
@@ -417,7 +472,7 @@ private final class JumpRope {
         joints.removeAll()
         links.forEach { $0.removeFromParent() }
         links.removeAll()
-        [a, b, cord, glow].forEach { $0.removeFromParent() }
+        [a, b, cord, glow, shine].forEach { $0.removeFromParent() }
     }
 }
 
