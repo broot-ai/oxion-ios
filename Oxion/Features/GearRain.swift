@@ -394,7 +394,7 @@ struct GearRainLoadingView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let scene, !reduceMotion {
-                SpriteView(scene: scene, transition: nil, isPaused: phase != .active,
+                SpriteView(scene: scene, transition: nil, isPaused: false,
                            preferredFramesPerSecond: UIScreen.main.maximumFramesPerSecond,
                            options: [.ignoresSiblingOrder, .shouldCullNonVisibleNodes])
                     .ignoresSafeArea()
@@ -429,6 +429,9 @@ struct GearRainLoadingView: View {
             s.haptics = GearHaptics(level: OxHaptics.level)
             withAnimation(.easeOut(duration: 0.4)) { scene = s }
         }
+        // в фоне — пауза, при возвращении — продолжаем (пока экран неактивен на миг, не замираем:
+        // иначе SpriteKit не успевает нарисовать первый кадр и виден серый фон)
+        .onChange(of: phase) { scene?.isPaused = phase == .background }
         .onDisappear {
             scene?.haptics?.stop()
             scene?.isPaused = true
