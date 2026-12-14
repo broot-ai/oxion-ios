@@ -226,6 +226,7 @@ private struct DemoShotView: View {
                     }
                 case "skel_swap": SkeletonSwapDemo()
                 case "today": SportTodayDemo()
+                case "rope": GearRainLoadingView(ropeFirst: true)
                 case "hub": WorkoutHubView(demo: SportDemo.store())
                 case "chatsport":
                     VStack(spacing: 0) {

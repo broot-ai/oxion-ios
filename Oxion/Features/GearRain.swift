@@ -122,6 +122,8 @@ private enum Cat {
 final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     /// своя вибрация на ударах
     var haptics: GearHaptics?
+    /// для проверки: сразу скакалка в центре
+    var ropeFirst = false
 
     private var textures: [String: SKTexture] = [:]
     private var bodies: [String: SKPhysicsBody] = [:]
@@ -156,6 +158,10 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         floorNode.physicsBody = fb
         addChild(floorNode)
         // первые предметы уже в кадре — экран не пустой с первой секунды
+        if ropeFirst {
+            ropes.append(JumpRope(scene: self, handleA: texture("gear_rope1_handle_a"), handleB: texture("gear_rope1_handle_b"),
+                                  at: CGPoint(x: size.width * 0.2, y: size.height * 0.55)))
+        }
         for i in 0..<3 { spawnGear(at: CGPoint(x: .random(in: 0.15...0.85) * size.width, y: size.height * (0.55 + 0.15 * CGFloat(i)))) }
         for _ in 0..<5 { spawnFar(y: .random(in: 0...size.height)) }
     }
@@ -457,6 +463,7 @@ final class GearHaptics {
 // MARK: - Экран загрузки
 
 struct GearRainLoadingView: View {
+    var ropeFirst = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scene: GearRainScene?
@@ -498,6 +505,7 @@ struct GearRainLoadingView: View {
             guard scene == nil, !reduceMotion, PowerSaver.allowsNow(.interface) else { return }
             let b = UIScreen.main.bounds.size
             let s = GearRainScene(size: b)
+            s.ropeFirst = ropeFirst
             s.haptics = GearHaptics(level: OxHaptics.level)
             withAnimation(.easeOut(duration: 0.4)) { scene = s }
         }
