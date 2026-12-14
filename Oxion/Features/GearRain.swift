@@ -454,6 +454,8 @@ private struct LoadingRing: View {
                 .rotationEffect(.degrees(spin ? 360 : 0))
         }
         .frame(width: 44, height: 44)
+        // тёмная подложка — кольцо видно, даже когда за ним пролетает гиря
+        .background(Circle().fill(.black.opacity(0.6)).frame(width: 70, height: 70).blur(radius: 10))
         .onAppear { withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { spin = true } }
         .accessibilityLabel("Загрузка")
     }
