@@ -131,7 +131,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     private var ropes: [JumpRope] = []
     private var started = false
 
-    private let maxGear = 18
+    private let maxGear = 14
 
     override func didMove(to view: SKView) {
         backgroundColor = .black
