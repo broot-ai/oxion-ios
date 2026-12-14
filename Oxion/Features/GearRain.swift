@@ -32,18 +32,18 @@ private enum Gear: CaseIterable {
     /// ширина на экране — доля ширины экрана
     var widthFactor: ClosedRange<CGFloat> {
         switch self {
-        case .plate20: return 0.36...0.44
-        case .plate15: return 0.32...0.40
-        case .kettlebell16: return 0.26...0.32
-        case .kettlebell24: return 0.30...0.36
-        case .dumbbell10: return 0.36...0.42
-        case .dumbbell7: return 0.30...0.36
-        case .dumbbell5: return 0.32...0.38
-        case .dumbbellBar: return 0.55...0.65
-        case .barbell: return 1.0...1.15
-        case .shaker: return 0.18...0.22
-        case .gloveL, .gloveR: return 0.18...0.22
-        case .belt: return 0.34...0.40
+        case .plate20: return 0.27...0.33
+        case .plate15: return 0.24...0.30
+        case .kettlebell16: return 0.20...0.24
+        case .kettlebell24: return 0.22...0.27
+        case .dumbbell10: return 0.27...0.32
+        case .dumbbell7: return 0.22...0.27
+        case .dumbbell5: return 0.24...0.29
+        case .dumbbellBar: return 0.41...0.49
+        case .barbell: return 0.75...0.86
+        case .shaker: return 0.14...0.17
+        case .gloveL, .gloveR: return 0.14...0.17
+        case .belt: return 0.26...0.30
         }
     }
     /// плотность: масса = плотность × площадь тела
@@ -114,6 +114,7 @@ private enum Gear: CaseIterable {
 private enum Cat {
     static let gear: UInt32 = 1 << 0
     static let rope: UInt32 = 1 << 1
+    static let floor: UInt32 = 1 << 2
 }
 
 // MARK: - Сцена
@@ -130,7 +131,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     private var ropes: [JumpRope] = []
     private var started = false
 
-    private let maxGear = 13
+    private let maxGear = 18
 
     override func didMove(to view: SKView) {
         backgroundColor = .black
@@ -140,8 +141,22 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         anchorPoint = .zero
         guard !started else { return }
         started = true
+        // пол и стенки: предметы копятся внизу, как монеты в PRO
+        let edge = CGMutablePath()
+        edge.move(to: CGPoint(x: 0, y: size.height * 3))
+        edge.addLine(to: .zero)
+        edge.addLine(to: CGPoint(x: size.width, y: 0))
+        edge.addLine(to: CGPoint(x: size.width, y: size.height * 3))
+        let floorNode = SKNode()
+        floorNode.name = "floor"
+        let fb = SKPhysicsBody(edgeChainFrom: edge)
+        fb.categoryBitMask = Cat.floor
+        fb.friction = 0.7
+        fb.restitution = 0.1
+        floorNode.physicsBody = fb
+        addChild(floorNode)
         // первые предметы уже в кадре — экран не пустой с первой секунды
-        for i in 0..<6 { spawnGear(at: CGPoint(x: .random(in: 0.1...0.9) * size.width, y: size.height * (0.25 + 0.15 * CGFloat(i)))) }
+        for i in 0..<3 { spawnGear(at: CGPoint(x: .random(in: 0.15...0.85) * size.width, y: size.height * (0.55 + 0.15 * CGFloat(i)))) }
         for _ in 0..<5 { spawnFar(y: .random(in: 0...size.height)) }
     }
 
@@ -178,7 +193,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         let s = CGSize(width: w, height: w * tex.size().height / max(1, tex.size().width))
         let node = SKSpriteNode(texture: tex, size: s)
         node.name = g.image
-        node.position = p ?? CGPoint(x: .random(in: -0.1...1.1) * size.width, y: size.height + s.height * 0.7)
+        node.position = p ?? CGPoint(x: .random(in: 0.12...0.88) * size.width, y: size.height + s.height * 0.7)
         node.zRotation = .random(in: -.pi...(.pi))
         node.zPosition = CGFloat.random(in: 1...10)
         // чуть темнее/светлее — «глубина» и разнообразие
@@ -191,8 +206,8 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         b.linearDamping = .random(in: g.damping)
         b.angularDamping = .random(in: 0.05...0.3)
         b.categoryBitMask = Cat.gear
-        b.collisionBitMask = Cat.gear | Cat.rope
-        b.contactTestBitMask = Cat.gear
+        b.collisionBitMask = Cat.gear | Cat.rope | Cat.floor
+        b.contactTestBitMask = Cat.gear | Cat.floor
         b.usesPreciseCollisionDetection = g == .barbell
         node.physicsBody = b
         node.userData = ["heft": g.heft]
@@ -233,10 +248,10 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         // новые предметы — по случайным интервалам, с ограничением количества
         if t - lastSpawn > nextGap {
             lastSpawn = t
-            nextGap = .random(in: 0.28...0.6)
+            nextGap = .random(in: 0.16...0.34)
             let count = children.filter { $0.physicsBody?.categoryBitMask == Cat.gear }.count
             if count < maxGear {
-                if ropes.isEmpty && Int.random(in: 0..<6) == 0 { spawnRope() } else { spawnGear() }
+                if ropes.isEmpty && Int.random(in: 0..<5) == 0 { spawnRope() } else { spawnGear() }
             }
         }
         if t - lastFar > 1.1 { lastFar = t; spawnFar() }
@@ -255,7 +270,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     // удар двух предметов — короткая вибрация по силе удара и тяжести
     func didBegin(_ contact: SKPhysicsContact) {
         let imp = Float(contact.collisionImpulse)
-        guard imp > 30 else { return }
+        guard imp > 12 else { return }
         let h1 = (contact.bodyA.node?.userData?["heft"] as? Float) ?? 0.3
         let h2 = (contact.bodyB.node?.userData?["heft"] as? Float) ?? 0.3
         // только то, что видно на экране
@@ -286,8 +301,8 @@ private final class JumpRope {
             body.restitution = 0.2
             body.angularDamping = 0.2
             body.categoryBitMask = Cat.gear
-            body.collisionBitMask = Cat.gear
-            body.contactTestBitMask = Cat.gear
+            body.collisionBitMask = Cat.gear | Cat.floor
+            body.contactTestBitMask = Cat.gear | Cat.floor
             n.physicsBody = body
             n.userData = ["heft": Float(0.2)]
             n.zPosition = 11
@@ -318,7 +333,7 @@ private final class JumpRope {
             body.linearDamping = 0.35
             body.angularDamping = 0.6
             body.categoryBitMask = Cat.rope
-            body.collisionBitMask = Cat.gear
+            body.collisionBitMask = Cat.gear | Cat.floor
             body.contactTestBitMask = 0
             l.physicsBody = body
             scene.addChild(l)
@@ -409,9 +424,9 @@ final class GearHaptics {
     func hit(heft: Float, impulse: Float) {
         guard let engine, level > 0 else { return }
         let now = CACurrentMediaTime()
-        guard now - last > 0.16 else { return }
+        guard now - last > 0.07 else { return }
         last = now
-        let force = min(1, impulse / 900)
+        let force = min(1, impulse / 500)
         let intensity = min(1, (0.18 + 0.62 * heft) * (0.4 + 0.6 * force)) * level
         guard intensity > 0.08 else { return }
         let sharp = 0.75 - 0.55 * heft

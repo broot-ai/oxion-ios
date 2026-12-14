@@ -451,11 +451,14 @@ struct RootView: View {
     @State private var shareReceiver = ShareReceiver.shared
     private struct TermsState: Decodable { let accepted: Bool }
 
+    /// заставка держится минимум 3 секунды от запуска; загрузка данных идёт под ней параллельно
+    @State private var splashMin = true
+
     var body: some View {
         Group {
             switch model.phase {
             case .loading:
-                SplashView()
+                Color.black.ignoresSafeArea()
             case .loggedOut:
                 LoginView()
             case .failed(let message):
@@ -487,6 +490,18 @@ struct RootView: View {
                         }
                 }
             }
+        }
+        // заставка поверх: пока идёт загрузка и не меньше 3 секунд с запуска
+        .overlay {
+            if splashMin || model.isLoading {
+                SplashView()
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation(.easeInOut(duration: 0.45)) { splashMin = false }
         }
         .task {
             AlertWindow.attach()
@@ -635,13 +650,13 @@ struct MainTabView: View {
             await CallManager.uploadVoip()
             // приветствие в стиле Apple Фитнес — один раз; вместо него «Что нового» не показываем
             if !Welcome.seen {
-                try? await Task.sleep(for: .seconds(0.6))
+                try? await Task.sleep(for: .seconds(3.3))
                 welcome = true
                 return
             }
             // «Что нового в Oxion» — один раз после обновления
             guard WhatsNew.shouldShow else { return }
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: .seconds(3.6))
             if model.sheet == nil { model.sheet = .whatsNew }
         }
         .fullScreenCover(isPresented: $scanning) { QRScanScreen { scanned($0) } }
