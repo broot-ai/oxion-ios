@@ -393,6 +393,11 @@ struct WorkoutHubView: View {
     @State private var openWorkout: Int?
     @State private var together = false
     @State private var repeating: Int?
+    private let demo: Bool
+    init(demo: TodayStore? = nil) {
+        _store = State(initialValue: demo ?? TodayStore())
+        self.demo = demo != nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -467,8 +472,8 @@ struct WorkoutHubView: View {
                     Task { try? await Task.sleep(for: .milliseconds(400)); newWorkout = true }
                 }
             }
-            .task { await store.load() }
-            .refreshable { await store.load() }
+            .task { if !demo { await store.load() } }
+            .refreshable { if !demo { await store.load() } }
         }
     }
 
@@ -632,6 +637,7 @@ struct ChatSport: Decodable, Equatable {
 struct ChatSportBar: View {
     let chatId: Int
     var isChannel: Bool
+    var preset: ChatSport? = nil
     @Environment(AppModel.self) private var model
     @State private var data: ChatSport?
     @State private var leaders = false
@@ -658,6 +664,7 @@ struct ChatSportBar: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
             .task(id: chatId) {
+                if let preset { data = preset; return }
                 while !Task.isCancelled {
                     if let d: ChatSport = try? await API.call("/chats/\(chatId)/sport") {
                         withAnimation(.snappy) { data = d }
@@ -763,6 +770,7 @@ struct LeadersSheet: View {
 
 struct OnboardingGoalFlow: View {
     var onDone: () -> Void
+    var startStep = 0
     @Environment(AppModel.self) private var model
     @State private var step = 0
     @State private var goal = "strength"
@@ -859,6 +867,7 @@ struct OnboardingGoalFlow: View {
         .padding(.bottom, 16)
         .background(Color.oxBg.ignoresSafeArea())
         .animation(.snappy, value: step)
+        .onAppear { if startStep > 0 { step = startStep } }
     }
 
     private func next() async {

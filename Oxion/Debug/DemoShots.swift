@@ -132,6 +132,56 @@ private struct IslandDemo: View {
     }
 }
 
+enum SportDemo {
+    static func dec<T: Decodable>(_ j: String) -> T {
+        let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase
+        return try! d.decode(T.self, from: Data(j.utf8))
+    }
+    @MainActor static func store() -> TodayStore {
+        let s = TodayStore()
+        let day = RU.dayFormatter.string(from: Date())
+        s.stats = dec(#"{"workouts":2,"days_done":[],"today":{"sets":12,"calories":310}}"#)
+        let w: WorkoutsResponse = dec(#"{"items":[{"id":1,"date":"\#(day)","title":"Грудь и трицепс","time":"19:00","ex_count":0,"groups":["chest","triceps"]},{"id":2,"date":"2026-12-12","title":"Ноги","ex_count":5},{"id":3,"date":"2026-12-10","title":"Спина и бицепс","ex_count":6}]}"#)
+        s.today = w.items.filter { $0.date == day }
+        s.recent = w.items.filter { ($0.exCount ?? 0) > 0 }
+        s.streak = 4
+        s.friends = dec(#"{"me":{"week":2,"goal":3},"friends":[{"id":2,"name":"Максим","week":3,"goal":3,"sets_today":14},{"id":3,"name":"Алина","week":1,"goal":4},{"id":4,"name":"Тимур","week":2,"goal":3,"sets_today":6},{"id":5,"name":"Вика","week":0,"goal":2}],"suggestions":[]}"#)
+        s.loaded = true
+        return s
+    }
+    static let sport: ChatSport = dec(#"{"leaders":[{"id":2,"name":"Максим","workouts":4,"sets":62,"volume":8420,"place":1},{"id":1,"name":"Вы","workouts":3,"sets":45,"volume":6100,"place":2,"me":true},{"id":3,"name":"Алина","workouts":2,"sets":30,"volume":2150,"place":3},{"id":4,"name":"Тимур","workouts":1,"sets":12,"volume":900,"place":4}],"live":[{"id":2,"name":"Максим","title":"Спина и бицепс","sets":9,"started_at":\#(Int(Date().timeIntervalSince1970 * 1000) - 27 * 60000)}]}"#)
+}
+
+private struct SportTodayDemo: View {
+    @State private var store = SportDemo.store()
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    Avatar(url: nil, name: "Verifure", size: 50)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Добрый вечер").font(.subheadline).foregroundStyle(Color.oxHint)
+                        Text("Verifure").font(.title3.weight(.semibold))
+                    }
+                    Spacer()
+                }
+                .padding(.top, 8)
+                TodayHeroCard(store: store, onNew: {}, onOpen: { _ in })
+                RingsStreakRow(store: store, goal: 3) {}
+                WidgetPromoCard(onOpen: {}, onClose: {})
+                FriendsTodayStrip(data: store.friends) {}
+            }
+            .padding(.horizontal, 16)
+        }
+        .background(Color.oxBg)
+    }
+}
+
+private struct OnboardingDemo: View {
+    let step: Int
+    var body: some View { OnboardingGoalFlow(onDone: {}, startStep: step) }
+}
+
 private struct DemoShotView: View {
     let kind: String
     @Environment(AppModel.self) private var model
@@ -175,6 +225,18 @@ private struct DemoShotView: View {
                         .padding(.top, 70)
                     }
                 case "skel_swap": SkeletonSwapDemo()
+                case "today": SportTodayDemo()
+                case "hub": WorkoutHubView(demo: SportDemo.store())
+                case "chatsport":
+                    VStack(spacing: 0) {
+                        ChatSportBar(chatId: 1, isChannel: false, preset: SportDemo.sport)
+                        Spacer()
+                    }
+                    .padding(.top, 60)
+                    .background(ChatWallpaperBackground())
+                case "leaders": Color.oxBg.ignoresSafeArea().sheet(isPresented: .constant(true)) { LeadersSheet(data: SportDemo.sport) }
+                case "onboard", "onboard_2", "onboard_3": OnboardingDemo(step: kind == "onboard" ? 0 : (kind == "onboard_2" ? 1 : 2))
+                case "widget_howto": WidgetHowToSheet()
                 case "splash": SplashView()
                 case "resume": ResumeLoadingView()
                 case "lock": AppLockOverlay()
