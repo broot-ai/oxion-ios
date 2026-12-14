@@ -60,6 +60,7 @@ targets:
         LSRequiresIPhoneOS: true
         CFBundleLocalizations: [ru, en, fr, de]
         ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageRespectsSafeAreaInsets: true

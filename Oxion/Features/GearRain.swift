@@ -1,0 +1,457 @@
+import SwiftUI
+import SpriteKit
+import CoreHaptics
+
+// Премиальная заставка OXION: спортивный инвентарь падает «дождём» с настоящей 2D-физикой (SpriteKit),
+// скакалка — гибкий трос на шарнирах, удары отдаются вибрацией (Core Haptics).
+// Картинки — каталог LoadingGear (PNG с прозрачностью). Их можно заменить файлами с теми же именами.
+
+// MARK: - Виды инвентаря
+
+private enum Gear: CaseIterable {
+    case plate, kettlebell, dumbbell, barbell
+
+    var image: String {
+        switch self {
+        case .plate: return "gear_plate_stack"
+        case .kettlebell: return "gear_kettlebell"
+        case .dumbbell: return "gear_dumbbell"
+        case .barbell: return "gear_barbell"
+        }
+    }
+    /// ширина на экране — доля ширины экрана (случайный разброс добавляется при появлении)
+    var widthFactor: ClosedRange<CGFloat> {
+        switch self {
+        case .plate: return 0.30...0.42
+        case .kettlebell: return 0.24...0.32
+        case .dumbbell: return 0.26...0.36
+        case .barbell: return 0.95...1.15
+        }
+    }
+    /// плотность (масса = плотность × площадь тела)
+    var density: CGFloat {
+        switch self {
+        case .plate: return 2.4
+        case .kettlebell: return 3.2
+        case .dumbbell: return 2.8
+        case .barbell: return 3.6
+        }
+    }
+    var friction: CGFloat { self == .plate ? 0.5 : 0.35 }
+    var restitution: CGFloat {
+        switch self {
+        case .plate: return 0.18
+        case .kettlebell: return 0.12
+        case .dumbbell: return 0.22
+        case .barbell: return 0.08
+        }
+    }
+    /// «тяжесть» для вибрации: 0…1
+    var heft: Float {
+        switch self {
+        case .plate: return 0.6
+        case .kettlebell: return 0.8
+        case .dumbbell: return 0.55
+        case .barbell: return 1.0
+        }
+    }
+    /// как часто выпадает (вес в случайном выборе)
+    var weight: Int {
+        switch self {
+        case .plate: return 5
+        case .kettlebell: return 3
+        case .dumbbell: return 5
+        case .barbell: return 1
+        }
+    }
+}
+
+private enum Cat {
+    static let gear: UInt32 = 1 << 0
+    static let rope: UInt32 = 1 << 1
+}
+
+// MARK: - Сцена
+
+final class GearRainScene: SKScene, SKPhysicsContactDelegate {
+    /// своя вибрация на ударах
+    var haptics: GearHaptics?
+
+    private var textures: [String: SKTexture] = [:]
+    private var bodies: [String: SKPhysicsBody] = [:]
+    private var lastSpawn: TimeInterval = 0
+    private var nextGap: TimeInterval = 0
+    private var lastFar: TimeInterval = 0
+    private var ropes: [JumpRope] = []
+    private var started = false
+
+    private let maxGear = 11
+
+    override func didMove(to view: SKView) {
+        backgroundColor = .black
+        scaleMode = .resizeFill
+        physicsWorld.gravity = CGVector(dx: 0, dy: -5.2)
+        physicsWorld.contactDelegate = self
+        anchorPoint = .zero
+        guard !started else { return }
+        started = true
+        // первые предметы уже в кадре — экран не пустой с первой секунды
+        for i in 0..<4 { spawnGear(at: CGPoint(x: .random(in: 0.1...0.9) * size.width, y: size.height * (0.55 + 0.14 * CGFloat(i)))) }
+        for _ in 0..<5 { spawnFar(y: .random(in: 0...size.height)) }
+    }
+
+    private func texture(_ name: String) -> SKTexture {
+        if let t = textures[name] { return t }
+        let t = SKTexture(imageNamed: name)
+        t.filteringMode = .linear
+        textures[name] = t
+        return t
+    }
+
+    /// тело по контуру картинки: считаем один раз на вид и размер-ступеньку, дальше копируем
+    private func body(for g: Gear, size s: CGSize) -> SKPhysicsBody? {
+        let key = "\(g.image)-\(Int(s.width / 8))"
+        if let b = bodies[key] { return b.copy() as? SKPhysicsBody }
+        let b = SKPhysicsBody(texture: texture(g.image), alphaThreshold: 0.5, size: s)
+        bodies[key] = b
+        return b.copy() as? SKPhysicsBody
+    }
+
+    private func pickGear() -> Gear {
+        let busyBar = children.contains { $0.name == "gear_barbell" }
+        let pool = Gear.allCases.filter { !(busyBar && $0 == .barbell) }
+        let total = pool.reduce(0) { $0 + $1.weight }
+        var r = Int.random(in: 0..<total)
+        for g in pool { r -= g.weight; if r < 0 { return g } }
+        return .plate
+    }
+
+    private func spawnGear(at p: CGPoint? = nil) {
+        let g = pickGear()
+        let tex = texture(g.image)
+        let w = size.width * .random(in: g.widthFactor)
+        let s = CGSize(width: w, height: w * tex.size().height / max(1, tex.size().width))
+        let node = SKSpriteNode(texture: tex, size: s)
+        node.name = g.image
+        node.position = p ?? CGPoint(x: .random(in: -0.1...1.1) * size.width, y: size.height + s.height * 0.7)
+        node.zRotation = .random(in: -.pi...(.pi))
+        node.zPosition = CGFloat.random(in: 1...10)
+        // чуть темнее/светлее — «глубина» и разнообразие
+        node.colorBlendFactor = .random(in: 0...0.18)
+        node.color = .black
+        guard let b = body(for: g, size: s) else { return }
+        b.density = g.density * .random(in: 0.85...1.15)
+        b.friction = g.friction
+        b.restitution = g.restitution
+        b.linearDamping = .random(in: 0.05...0.25)
+        b.angularDamping = .random(in: 0.05...0.3)
+        b.categoryBitMask = Cat.gear
+        b.collisionBitMask = Cat.gear | Cat.rope
+        b.contactTestBitMask = Cat.gear
+        b.usesPreciseCollisionDetection = g == .barbell
+        node.physicsBody = b
+        node.userData = ["heft": g.heft]
+        addChild(node)
+        // случайный толчок и закрутка — у всех разные траектории
+        b.velocity = CGVector(dx: .random(in: -70...70), dy: .random(in: -160 ... -20))
+        b.angularVelocity = .random(in: -2.4...2.4)
+        if g == .barbell { b.angularVelocity *= 0.3 }
+    }
+
+    /// дальний план: размытые предметы без физики, медленнее и тусклее
+    private func spawnFar(y: CGFloat? = nil) {
+        let names = ["gear_far_dumbbell", "gear_far_plate", "gear_far_plate2"]
+        let tex = texture(names.randomElement()!)
+        let w = size.width * .random(in: 0.12...0.22)
+        let n = SKSpriteNode(texture: tex, size: CGSize(width: w, height: w * tex.size().height / max(1, tex.size().width)))
+        n.name = "far"
+        n.alpha = .random(in: 0.25...0.5)
+        n.zPosition = -5
+        n.zRotation = .random(in: -.pi...(.pi))
+        n.position = CGPoint(x: .random(in: 0...size.width), y: y ?? size.height + n.size.height)
+        addChild(n)
+        let dur = TimeInterval.random(in: 9...15) * Double((n.position.y + n.size.height) / max(1, size.height))
+        n.run(.group([
+            .moveTo(y: -n.size.height, duration: max(2, dur)),
+            .rotate(byAngle: .random(in: -1.5...1.5), duration: max(2, dur))
+        ])) { [weak n] in n?.removeFromParent() }
+    }
+
+    private func spawnRope() {
+        let r = JumpRope(scene: self, handleA: texture("gear_rope_handle_a"), handleB: texture("gear_rope_handle_b"),
+                         at: CGPoint(x: .random(in: 0.2...0.8) * size.width, y: size.height + 60))
+        ropes.append(r)
+    }
+
+    override func update(_ t: TimeInterval) {
+        if lastSpawn == 0 { lastSpawn = t; lastFar = t; nextGap = 0.3 }
+        // новые предметы — по случайным интервалам, с ограничением количества
+        if t - lastSpawn > nextGap {
+            lastSpawn = t
+            nextGap = .random(in: 0.35...0.8)
+            let count = children.filter { $0.physicsBody?.categoryBitMask == Cat.gear }.count
+            if count < maxGear {
+                if ropes.isEmpty && Int.random(in: 0..<6) == 0 { spawnRope() } else { spawnGear() }
+            }
+        }
+        if t - lastFar > 1.1 { lastFar = t; spawnFar() }
+        // кто упал за экран — удаляем (и тела, и узлы)
+        let floor: CGFloat = -size.height * 0.35
+        for n in children where n.physicsBody?.categoryBitMask == Cat.gear && n.position.y < floor {
+            n.removeFromParent()
+        }
+        ropes.removeAll { r in
+            if r.highestY < floor { r.remove(); return true }
+            return false
+        }
+        for r in ropes { r.redraw() }
+    }
+
+    // удар двух предметов — короткая вибрация по силе удара и тяжести
+    func didBegin(_ contact: SKPhysicsContact) {
+        let imp = Float(contact.collisionImpulse)
+        guard imp > 30 else { return }
+        let h1 = (contact.bodyA.node?.userData?["heft"] as? Float) ?? 0.3
+        let h2 = (contact.bodyB.node?.userData?["heft"] as? Float) ?? 0.3
+        // только то, что видно на экране
+        guard contact.contactPoint.y > 0, contact.contactPoint.y < size.height else { return }
+        haptics?.hit(heft: max(h1, h2), impulse: imp)
+    }
+}
+
+// MARK: - Скакалка: рукоятки + гибкий трос из звеньев
+
+private final class JumpRope {
+    private weak var scene: SKScene?
+    private var links: [SKNode] = []
+    private var joints: [SKPhysicsJoint] = []
+    private let a: SKSpriteNode
+    private let b: SKSpriteNode
+    private let cord = SKShapeNode()
+    private let glow = SKShapeNode()
+
+    init(scene: SKScene, handleA: SKTexture, handleB: SKTexture, at p: CGPoint) {
+        self.scene = scene
+        let hw = scene.size.width * 0.075
+        func handle(_ t: SKTexture) -> SKSpriteNode {
+            let n = SKSpriteNode(texture: t, size: CGSize(width: hw, height: hw * t.size().height / max(1, t.size().width)))
+            let body = SKPhysicsBody(rectangleOf: CGSize(width: n.size.width * 0.55, height: n.size.height * 0.92))
+            body.density = 1.4
+            body.friction = 0.6
+            body.restitution = 0.2
+            body.angularDamping = 0.2
+            body.categoryBitMask = Cat.gear
+            body.collisionBitMask = Cat.gear
+            body.contactTestBitMask = Cat.gear
+            n.physicsBody = body
+            n.userData = ["heft": Float(0.2)]
+            n.zPosition = 11
+            return n
+        }
+        a = handle(handleA)
+        b = handle(handleB)
+
+        // трос: звенья по дуге, соединённые шарнирами
+        let segments = 16
+        let seg: CGFloat = scene.size.width * 0.032
+        let start = CGPoint(x: p.x - CGFloat(segments) * seg * 0.35, y: p.y)
+        a.position = CGPoint(x: start.x, y: start.y - a.size.height * 0.45)
+        a.zRotation = .random(in: -0.4...0.4)
+        scene.addChild(a)
+        var prev: SKNode = a
+        var prevAnchor = CGPoint(x: a.position.x, y: a.position.y + a.size.height * 0.48)
+        for i in 0..<segments {
+            let t = CGFloat(i) / CGFloat(segments - 1)
+            // начальная форма — провисшая дуга, каждый раз немного другая
+            let x = start.x + CGFloat(i) * seg * 0.7
+            let y = start.y + 40 * sin(t * .pi) * .random(in: 0.6...1.4)
+            let l = SKNode()
+            l.position = CGPoint(x: x, y: y)
+            let body = SKPhysicsBody(circleOfRadius: seg * 0.22)
+            body.density = 0.6
+            body.friction = 0.3
+            body.linearDamping = 0.35
+            body.angularDamping = 0.6
+            body.categoryBitMask = Cat.rope
+            body.collisionBitMask = Cat.gear
+            body.contactTestBitMask = 0
+            l.physicsBody = body
+            scene.addChild(l)
+            let j = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: body, anchor: prevAnchor)
+            j.frictionTorque = 0.002
+            scene.physicsWorld.add(j)
+            joints.append(j)
+            links.append(l)
+            prev = l
+            prevAnchor = l.position
+        }
+        b.position = CGPoint(x: prevAnchor.x + 4, y: prevAnchor.y - b.size.height * 0.45)
+        b.zRotation = .random(in: -0.4...0.4)
+        scene.addChild(b)
+        let jb = SKPhysicsJointPin.joint(withBodyA: prev.physicsBody!, bodyB: b.physicsBody!, anchor: prevAnchor)
+        scene.physicsWorld.add(jb)
+        joints.append(jb)
+
+        // шнур: лаймовая линия с мягким свечением
+        let lime = UIColor(red: 0.71, green: 1.0, blue: 0.0, alpha: 1)
+        glow.strokeColor = lime.withAlphaComponent(0.28)
+        glow.lineWidth = seg * 0.42
+        glow.lineCap = .round
+        glow.glowWidth = 3
+        glow.zPosition = 10
+        cord.strokeColor = lime
+        cord.lineWidth = seg * 0.16
+        cord.lineCap = .round
+        cord.lineJoin = .round
+        cord.zPosition = 10.5
+        scene.addChild(glow)
+        scene.addChild(cord)
+
+        // разлёт рукояток — трос сразу оживает
+        a.physicsBody?.velocity = CGVector(dx: .random(in: -120 ... -30), dy: .random(in: -80...40))
+        b.physicsBody?.velocity = CGVector(dx: .random(in: 30...120), dy: .random(in: -80...40))
+        a.physicsBody?.angularVelocity = .random(in: -3...3)
+        b.physicsBody?.angularVelocity = .random(in: -3...3)
+        redraw()
+    }
+
+    /// самая высокая точка скакалки — если и она ниже экрана, скакалку убираем
+    var highestY: CGFloat { max(a.position.y, b.position.y, links.map(\.position.y).max() ?? 0) }
+
+    /// плавная кривая через звенья
+    func redraw() {
+        let top = { (h: SKSpriteNode) in h.convert(CGPoint(x: 0, y: h.size.height * 0.48), to: h.scene ?? h) }
+        var pts = [top(a)] + links.map(\.position) + [top(b)]
+        if pts.count < 3 { pts = pts + pts }
+        let path = CGMutablePath()
+        path.move(to: pts[0])
+        for i in 1..<pts.count - 1 {
+            let mid = CGPoint(x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2)
+            path.addQuadCurve(to: mid, control: pts[i])
+        }
+        path.addLine(to: pts[pts.count - 1])
+        cord.path = path
+        glow.path = path
+    }
+
+    func remove() {
+        for j in joints { scene?.physicsWorld.remove(j) }
+        joints.removeAll()
+        links.forEach { $0.removeFromParent() }
+        links.removeAll()
+        [a, b, cord, glow].forEach { $0.removeFromParent() }
+    }
+}
+
+// MARK: - Вибрация на ударах
+
+final class GearHaptics {
+    private var engine: CHHapticEngine?
+    private var last: CFTimeInterval = 0
+    private let level: Float
+
+    init(level: Float) {
+        self.level = level
+        guard level > 0, CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        engine = try? CHHapticEngine()
+        engine?.isAutoShutdownEnabled = true
+        engine?.playsHapticsOnly = true
+        engine?.resetHandler = { [weak self] in try? self?.engine?.start() }
+        try? engine?.start()
+    }
+
+    /// лёгкое — коротко и слабо, тяжёлое — сильнее и глуше; не чаще ~6 раз в секунду
+    func hit(heft: Float, impulse: Float) {
+        guard let engine, level > 0 else { return }
+        let now = CACurrentMediaTime()
+        guard now - last > 0.16 else { return }
+        last = now
+        let force = min(1, impulse / 900)
+        let intensity = min(1, (0.18 + 0.62 * heft) * (0.4 + 0.6 * force)) * level
+        guard intensity > 0.08 else { return }
+        let sharp = 0.75 - 0.55 * heft
+        let ev = CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharp)
+        ], relativeTime: 0)
+        if let p = try? CHHapticPattern(events: [ev], parameters: []), let pl = try? engine.makePlayer(with: p) {
+            try? pl.start(atTime: CHHapticTimeImmediate)
+        }
+    }
+
+    func stop() { engine?.stop(completionHandler: nil); engine = nil }
+}
+
+// MARK: - Экран загрузки
+
+struct GearRainLoadingView: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scene: GearRainScene?
+    @State private var appear = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let scene, !reduceMotion {
+                SpriteView(scene: scene, transition: nil, isPaused: phase != .active,
+                           preferredFramesPerSecond: UIScreen.main.maximumFramesPerSecond,
+                           options: [.ignoresSiblingOrder, .shouldCullNonVisibleNodes])
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+            // мягкая виньетка — логотип читается поверх инвентаря
+            RadialGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear], center: .center, startRadius: 10, endRadius: 230)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            VStack(spacing: 22) {
+                VStack(spacing: 4) {
+                    FlameMark(size: 64)
+                    Text("OXION")
+                        .font(.system(size: 52, weight: .heavy, design: .default).width(.expanded))
+                        .italic()
+                        .tracking(1)
+                        .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.72), .white, Color(white: 0.6)],
+                                                        startPoint: .top, endPoint: .bottom))
+                        .shadow(color: .black.opacity(0.9), radius: 10)
+                }
+                LoadingRing()
+            }
+            .scaleEffect(appear ? 1 : 0.94)
+            .opacity(appear ? 1 : 0)
+        }
+        .preferredColorScheme(.dark)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.5)) { appear = true }
+            guard scene == nil, !reduceMotion, PowerSaver.allowsNow(.interface) else { return }
+            let b = UIScreen.main.bounds.size
+            let s = GearRainScene(size: b)
+            s.haptics = GearHaptics(level: OxHaptics.level)
+            withAnimation(.easeOut(duration: 0.4)) { scene = s }
+        }
+        .onDisappear {
+            scene?.haptics?.stop()
+            scene?.isPaused = true
+            scene?.removeAllChildren()
+            scene = nil
+        }
+    }
+}
+
+/// фирменный индикатор: лаймовая дуга со свечением на тонком кольце
+private struct LoadingRing: View {
+    @State private var spin = false
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: 0.28)
+                .stroke(Color(hex: 0xB6FF00), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .shadow(color: Color(hex: 0xB6FF00).opacity(0.9), radius: 6)
+                .rotationEffect(.degrees(spin ? 360 : 0))
+        }
+        .frame(width: 44, height: 44)
+        .onAppear { withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { spin = true } }
+        .accessibilityLabel("Загрузка")
+    }
+}

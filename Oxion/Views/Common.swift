@@ -1,16 +1,9 @@
 import SwiftUI
 
+/// Экран загрузки: пока приложение реально загружает профиль — падающий инвентарь с физикой (GearRain.swift)
 struct SplashView: View {
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 20) {
-                // живой анимированный огонёк OXION
-                FlameMark(size: 90)
-                ProgressView().tint(.white)
-            }
-        }
-        .preferredColorScheme(.dark)
+        GearRainLoadingView()
     }
 }
 
