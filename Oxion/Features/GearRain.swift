@@ -9,61 +9,106 @@ import CoreHaptics
 // MARK: - Виды инвентаря
 
 private enum Gear: CaseIterable {
-    case plate, kettlebell, dumbbell, barbell
+    case plate20, plate15, kettlebell16, kettlebell24, dumbbell10, dumbbell7, dumbbell5, dumbbellBar, barbell
+    case shaker, gloveL, gloveR, belt
 
     var image: String {
         switch self {
-        case .plate: return "gear_plate_stack"
-        case .kettlebell: return "gear_kettlebell"
-        case .dumbbell: return "gear_dumbbell"
+        case .plate20: return "gear_plate_20"
+        case .plate15: return "gear_plate_15"
+        case .kettlebell16: return "gear_kettlebell_16"
+        case .kettlebell24: return "gear_kettlebell_24"
+        case .dumbbell10: return "gear_dumbbell_10"
+        case .dumbbell7: return "gear_dumbbell_7"
+        case .dumbbell5: return "gear_dumbbell_5"
+        case .dumbbellBar: return "gear_dumbbell_bar"
         case .barbell: return "gear_barbell"
+        case .shaker: return "gear_shaker"
+        case .gloveL: return "gear_glove_l"
+        case .gloveR: return "gear_glove_r"
+        case .belt: return "gear_belt"
         }
     }
-    /// ширина на экране — доля ширины экрана (случайный разброс добавляется при появлении)
+    /// ширина на экране — доля ширины экрана
     var widthFactor: ClosedRange<CGFloat> {
         switch self {
-        case .plate: return 0.38...0.52
-        case .kettlebell: return 0.30...0.40
-        case .dumbbell: return 0.34...0.46
-        case .barbell: return 0.95...1.15
+        case .plate20: return 0.36...0.44
+        case .plate15: return 0.32...0.40
+        case .kettlebell16: return 0.26...0.32
+        case .kettlebell24: return 0.30...0.36
+        case .dumbbell10: return 0.36...0.42
+        case .dumbbell7: return 0.30...0.36
+        case .dumbbell5: return 0.32...0.38
+        case .dumbbellBar: return 0.55...0.65
+        case .barbell: return 1.0...1.15
+        case .shaker: return 0.18...0.22
+        case .gloveL, .gloveR: return 0.18...0.22
+        case .belt: return 0.34...0.40
         }
     }
-    /// плотность (масса = плотность × площадь тела)
+    /// плотность: масса = плотность × площадь тела
     var density: CGFloat {
         switch self {
-        case .plate: return 2.4
-        case .kettlebell: return 3.2
-        case .dumbbell: return 2.8
+        case .plate20: return 2.8
+        case .plate15: return 2.4
+        case .kettlebell16: return 2.8
+        case .kettlebell24: return 3.4
+        case .dumbbell10: return 2.8
+        case .dumbbell7: return 2.4
+        case .dumbbell5: return 2.1
+        case .dumbbellBar: return 3.0
         case .barbell: return 3.6
+        case .shaker: return 0.5
+        case .gloveL, .gloveR: return 0.3
+        case .belt: return 0.6
         }
     }
-    var friction: CGFloat { self == .plate ? 0.5 : 0.35 }
+    var friction: CGFloat {
+        switch self {
+        case .gloveL, .gloveR, .belt: return 0.8
+        case .plate20, .plate15: return 0.5
+        default: return 0.35
+        }
+    }
     var restitution: CGFloat {
         switch self {
-        case .plate: return 0.18
-        case .kettlebell: return 0.12
-        case .dumbbell: return 0.22
-        case .barbell: return 0.08
+        case .shaker: return 0.35
+        case .gloveL, .gloveR, .belt: return 0.05
+        case .barbell, .kettlebell24: return 0.08
+        default: return 0.16
         }
     }
     /// «тяжесть» для вибрации: 0…1
     var heft: Float {
         switch self {
-        case .plate: return 0.6
-        case .kettlebell: return 0.8
-        case .dumbbell: return 0.55
         case .barbell: return 1.0
+        case .kettlebell24, .dumbbellBar: return 0.85
+        case .plate20, .kettlebell16: return 0.7
+        case .plate15, .dumbbell10: return 0.6
+        case .dumbbell7, .dumbbell5: return 0.45
+        case .shaker: return 0.2
+        case .gloveL, .gloveR, .belt: return 0.1
         }
     }
-    /// как часто выпадает (вес в случайном выборе)
+    /// как часто выпадает
     var weight: Int {
         switch self {
-        case .plate: return 5
-        case .kettlebell: return 3
-        case .dumbbell: return 5
-        case .barbell: return 1
+        case .barbell, .dumbbellBar: return 1
+        case .belt, .shaker: return 2
+        case .gloveL, .gloveR: return 1
+        case .plate20, .plate15, .kettlebell16, .kettlebell24: return 3
+        default: return 3
         }
     }
+    /// лёгкие и мягкие вещи сильнее тормозятся воздухом
+    var damping: ClosedRange<CGFloat> {
+        switch self {
+        case .gloveL, .gloveR, .belt: return 0.6...1.0
+        case .shaker: return 0.3...0.5
+        default: return 0.05...0.25
+        }
+    }
+    var big: Bool { self == .barbell || self == .dumbbellBar }
 }
 
 private enum Cat {
@@ -118,12 +163,12 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func pickGear() -> Gear {
-        let busyBar = children.contains { $0.name == "gear_barbell" }
-        let pool = Gear.allCases.filter { !(busyBar && $0 == .barbell) }
+        let busyBig = children.contains { $0.name == "gear_barbell" || $0.name == "gear_dumbbell_bar" }
+        let pool = Gear.allCases.filter { !(busyBig && $0.big) }
         let total = pool.reduce(0) { $0 + $1.weight }
         var r = Int.random(in: 0..<total)
         for g in pool { r -= g.weight; if r < 0 { return g } }
-        return .plate
+        return .plate20
     }
 
     private func spawnGear(at p: CGPoint? = nil) {
@@ -143,7 +188,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         b.density = g.density * .random(in: 0.85...1.15)
         b.friction = g.friction
         b.restitution = g.restitution
-        b.linearDamping = .random(in: 0.05...0.25)
+        b.linearDamping = .random(in: g.damping)
         b.angularDamping = .random(in: 0.05...0.3)
         b.categoryBitMask = Cat.gear
         b.collisionBitMask = Cat.gear | Cat.rope
@@ -155,7 +200,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
         // случайный толчок и закрутка — у всех разные траектории
         b.velocity = CGVector(dx: .random(in: -70...70), dy: .random(in: -160 ... -20))
         b.angularVelocity = .random(in: -2.4...2.4)
-        if g == .barbell { b.angularVelocity *= 0.3 }
+        if g.big { b.angularVelocity *= 0.3 }
     }
 
     /// дальний план: размытые предметы без физики, медленнее и тусклее
@@ -178,7 +223,7 @@ final class GearRainScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func spawnRope() {
-        let r = JumpRope(scene: self, handleA: texture("gear_rope_handle_a"), handleB: texture("gear_rope_handle_b"),
+        let r = JumpRope(scene: self, handleA: texture("gear_rope1_handle_a"), handleB: texture("gear_rope1_handle_b"),
                          at: CGPoint(x: .random(in: 0.2...0.8) * size.width, y: size.height + 60))
         ropes.append(r)
     }
@@ -232,7 +277,7 @@ private final class JumpRope {
 
     init(scene: SKScene, handleA: SKTexture, handleB: SKTexture, at p: CGPoint) {
         self.scene = scene
-        let hw = scene.size.width * 0.075
+        let hw = scene.size.width * 0.11
         func handle(_ t: SKTexture) -> SKSpriteNode {
             let n = SKSpriteNode(texture: t, size: CGSize(width: hw, height: hw * t.size().height / max(1, t.size().width)))
             let body = SKPhysicsBody(rectangleOf: CGSize(width: n.size.width * 0.55, height: n.size.height * 0.92))
