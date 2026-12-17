@@ -152,6 +152,29 @@ enum SportDemo {
     static let sport: ChatSport = dec(#"{"leaders":[{"id":2,"name":"Максим","workouts":4,"sets":62,"volume":8420,"place":1},{"id":1,"name":"Вы","workouts":3,"sets":45,"volume":6100,"place":2,"me":true},{"id":3,"name":"Алина","workouts":2,"sets":30,"volume":2150,"place":3},{"id":4,"name":"Тимур","workouts":1,"sets":12,"volume":900,"place":4}],"live":[{"id":2,"name":"Максим","title":"Спина и бицепс","sets":9,"started_at":\#(Int(Date().timeIntervalSince1970 * 1000) - 27 * 60000)}]}"#)
 }
 
+private struct FeedCompactDemo: View {
+    let posts: [Post] = SportDemo.dec(#"""
+    [{"id":1,"at":\#(Date().timeIntervalSince1970*1000-3600e3),"text":"Сегодня закрыл 100 кг в жиме лёжа! Полгода шёл к этому результату — техника, режим и терпение. Спасибо тренеру за программу 💪","photos":["/media/x.jpg"],"author":{"id":2,"name":"Максим"}},
+     {"id":2,"at":\#(Date().timeIntervalSince1970*1000-7200e3),"text":"Набираю группу на утренние пробежки в парке, по вторникам и четвергам в 7:00. Темп комфортный, новичкам рады","author":{"id":3,"name":"Алина · тренер"}},
+     {"id":3,"at":\#(Date().timeIntervalSince1970*1000-9e6),"text":"Какой протеин берёте после тренировки? Посоветуйте без сахара","author":{"id":4,"name":"Тимур"}},
+     {"id":4,"at":\#(Date().timeIntervalSince1970*1000-2e7),"text":"Челлендж «30 дней планки» — день 12. Уже 2:40!","photos":["/media/y.jpg"],"author":{"id":5,"name":"Вика"}},
+     {"id":5,"at":\#(Date().timeIntervalSince1970*1000-3e7),"text":"Разбор техники становой тяги: 5 ошибок, из-за которых болит поясница","author":{"id":6,"name":"Coach Denis"}}]
+    """#)
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Array(posts.enumerated()), id: \.element.id) { i, p in
+                    if i == 3 { PinchHintCard {} }
+                    CompactPostRow(post: p, onOpen: {}, onUser: { _ in })
+                    Divider().padding(.leading, 16)
+                }
+            }
+            .padding(.top, 60)
+        }
+        .background(Color.oxBg)
+    }
+}
+
 private struct SportTodayDemo: View {
     @State private var store = SportDemo.store()
     var body: some View {
@@ -226,6 +249,7 @@ private struct DemoShotView: View {
                     }
                 case "skel_swap": SkeletonSwapDemo()
                 case "today": SportTodayDemo()
+                case "feed_compact": FeedCompactDemo()
                 case "rope": GearRainLoadingView(ropeFirst: true)
                 case "hub": WorkoutHubView(demo: SportDemo.store())
                 case "chatsport":
