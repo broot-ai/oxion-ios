@@ -5,7 +5,8 @@ import UIKit
 enum AppSettings {
     /// Адреса сервера по порядку: основной домен, запасной, старый workers.dev.
     /// Если адрес не открывается (не дошёл DNS, провайдер режет), приложение само берёт следующий и запоминает его.
-    static let servers = ["https://www.ox-ion.ru", "https://ox-ion.ru", "https://app.ox-ion.ru", "https://fit-app.brootai.workers.dev"]
+    // сеть приложения идёт через проверенный адрес; ссылки для людей — всегда ox-ion.ru (publicServer)
+    static let servers = ["https://fit-app.brootai.workers.dev", "https://www.ox-ion.ru", "https://ox-ion.ru", "https://app.ox-ion.ru"]
     static var defaultServer: String { activeServer }
     /// адрес для ссылок, которые видят другие люди (поделиться, пригласить, @username) — всегда основной домен
     static let publicServer = "https://ox-ion.ru"

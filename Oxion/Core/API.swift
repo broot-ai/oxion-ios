@@ -42,7 +42,8 @@ enum API {
     private static func request(_ path: String, method: String, query: [String: String] = [:]) -> URLRequest {
         var req = URLRequest(url: url(path, query: query))
         req.httpMethod = method
-        req.timeoutInterval = 30
+        // 15 с: если адрес «висит», быстрее переходим на запасной
+        req.timeoutInterval = 15
         if let t = token { req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         req.setValue(L10n.lang, forHTTPHeaderField: "X-Lang")
         return req
