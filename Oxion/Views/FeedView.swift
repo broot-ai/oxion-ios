@@ -105,6 +105,19 @@ struct FeedView: View {
 
     private let tabs: [(String, String)] = [("foryou", "Для вас"), ("following", "Подписки"), ("city", "Город"), ("challenges", "Челленджи")]
 
+    @State private var compact = FeedDensity.compact
+    @State private var pinchHintDone = FeedDensity.hintDone
+
+    private func setCompact(_ v: Bool) {
+        Haptic.tap(.medium)
+        withAnimation(.spring(duration: 0.45, bounce: 0.15)) {
+            compact = v
+            pinchHintDone = true
+        }
+        FeedDensity.compact = v
+        FeedDensity.hintDone = true
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
@@ -128,7 +141,22 @@ struct FeedView: View {
                             .padding(.top, 40)
                     }
 
-                    ForEach(store.items) { item in
+                    ForEach(Array(store.items.enumerated()), id: \.element.id) { idx, item in
+                        // подсказка про щипок — после третьего поста, пока человек сам не попробует
+                        if idx == 3 && !pinchHintDone {
+                            PinchHintCard { withAnimation(.snappy) { pinchHintDone = true; FeedDensity.hintDone = true } }
+                                .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                        }
+                        if compact {
+                            CompactPostRow(post: item.post, repostBy: item.repostBy?.name,
+                                           onOpen: { path.append(.post(item.post.chainOf ?? item.post.id)) },
+                                           onUser: { path.append(.user($0)) })
+                                .transition(.opacity)
+                                .onAppear {
+                                    if item.id == store.items.last?.id { Task { await store.load(reset: false) } }
+                                }
+                            Divider().padding(.leading, 16).overlay(Color.primary.opacity(0.04))
+                        } else {
                         ThreadPost(post: item.post,
                                    repostBy: item.repostBy?.name,
                                    onOpen: { path.append(.post(item.post.chainOf ?? item.post.id)) },
@@ -138,10 +166,12 @@ struct FeedView: View {
                                    onRemoveAuthor: { store.removeAuthor($0) },
                                    onCompose: { compose = $0 })
                             .reassemblesRow()
+                            .transition(.opacity)
                             .onAppear {
                                 if item.id == store.items.last?.id { Task { await store.load(reset: false) } }
                             }
                         Divider().overlay(Color.primary.opacity(0.06))
+                        }
                     }
 
                     if store.loading {
@@ -158,6 +188,14 @@ struct FeedView: View {
                 }
                 .padding(.bottom, 30)
             }
+            // щипок двумя пальцами: развести — подробно, свести — компактно
+            .simultaneousGesture(
+                MagnifyGesture(minimumScaleDelta: 0.08)
+                    .onEnded { v in
+                        if v.magnification > 1.12, compact { setCompact(false) }
+                        else if v.magnification < 0.9, !compact { setCompact(true) }
+                    }
+            )
             }
             }
             .background(Color.oxBg)
@@ -171,6 +209,13 @@ struct FeedView: View {
                         .accessibilityLabel("Новая публикация")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    if store.tab != "challenges" {
+                        Button { setCompact(!compact) } label: {
+                            Image(systemName: compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        .accessibilityLabel(compact ? "Показать посты целиком" : "Компактная лента")
+                    }
                     Button { path.append(.friends) } label: { Image(systemName: "person.2.fill").accessibilityLabel("Люди") }
                         .accessibilityLabel("Друзья")
                     Button { path.append(.search) } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Поиск") }
