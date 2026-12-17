@@ -189,13 +189,10 @@ struct FeedView: View {
                 .padding(.bottom, 30)
             }
             // щипок двумя пальцами: развести — подробно, свести — компактно
-            .simultaneousGesture(
-                MagnifyGesture(minimumScaleDelta: 0.08)
-                    .onEnded { v in
-                        if v.magnification > 1.12, compact { setCompact(false) }
-                        else if v.magnification < 0.9, !compact { setCompact(true) }
-                    }
-            )
+            .gesture(FeedPinchGesture { expand in
+                if expand, compact { setCompact(false) }
+                else if !expand, !compact { setCompact(true) }
+            })
             }
             }
             .background(Color.oxBg)

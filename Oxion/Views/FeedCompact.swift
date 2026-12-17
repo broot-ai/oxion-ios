@@ -116,3 +116,35 @@ struct PinchHintCard: View {
         .padding(.vertical, 8)
     }
 }
+
+/// щипок двумя пальцами на уровне UIKit: срабатывает вместе с прокруткой (SwiftUI-жест прокрутка «съедала»)
+struct FeedPinchGesture: UIGestureRecognizerRepresentable {
+    var onPinch: (_ expand: Bool) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+        let g = UIPinchGestureRecognizer()
+        g.cancelsTouchesInView = false
+        g.delegate = context.coordinator
+        return g
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var fired = false
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    func handleUIGestureRecognizerAction(_ g: UIPinchGestureRecognizer, context: Context) {
+        let c = context.coordinator
+        switch g.state {
+        case .began: c.fired = false
+        case .changed:
+            // срабатываем прямо во время щипка, один раз
+            guard !c.fired else { return }
+            if g.scale > 1.15 { c.fired = true; onPinch(true) }
+            else if g.scale < 0.87 { c.fired = true; onPinch(false) }
+        default: c.fired = false
+        }
+    }
+}
