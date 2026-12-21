@@ -458,13 +458,13 @@ struct StoryLinkSheet: View {
             .navigationTitle("Создание ссылки")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } }
+                ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         guard let u = valid else { return }
                         onDone(u, title.trimmingCharacters(in: .whitespaces))
                         dismiss()
-                    } label: { Image(systemName: "checkmark").accessibilityLabel("Готово") }
+                    } label: { Label("Готово", systemImage: "checkmark") }
                     .disabled(valid == nil)
                 }
             }
@@ -543,7 +543,7 @@ struct StoryGeoSheet: View {
             .searchable(text: $query, prompt: "Поиск мест")
             .onSubmit(of: .search) { search() }
             .onChange(of: query) { if query.isEmpty { results = [] } }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") } } }
         }
     }
 
@@ -591,7 +591,7 @@ struct StorySoundSheet: View {
             }
             .navigationTitle("Звук")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") } } }
             .overlay { if loading { ProgressView("Загружаем трек…").padding(20).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
             .fileImporter(isPresented: $files, allowedContentTypes: [.audio, .mp3, .mpeg4Audio, .wav]) { r in
                 guard case .success(let u) = r else { return }

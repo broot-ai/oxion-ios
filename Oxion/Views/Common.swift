@@ -319,3 +319,20 @@ extension View {
     /// Шторка по количеству содержимого (см. OxFitSheet)
     func oxFitSheet(min: CGFloat = 220) -> some View { modifier(OxFitSheet(minHeight: min)) }
 }
+
+
+/// Размер ОКНА приложения, а не экрана: на iPhone Duo (внутренний/внешний экран, сгиб, многозадачность)
+/// и в многозадачности окно меньше экрана. Используйте вместо UIScreen.main.bounds.
+enum OxScreen {
+    @MainActor static var bounds: CGRect {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return scene?.keyWindow?.bounds ?? scene?.windows.first?.bounds ?? UIScreen.main.bounds
+    }
+    @MainActor static var size: CGSize { bounds.size }
+    /// обычный iPhone в портрете (узкое высокое окно) — здесь работают эффекты «вокруг островка»
+    @MainActor static var isClassicPhone: Bool {
+        let s = size
+        return s.width <= 500 && s.height / max(1, s.width) > 1.9
+    }
+}

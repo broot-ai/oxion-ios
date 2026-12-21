@@ -89,7 +89,7 @@ struct ChatPeerProfileView: View {
             }
             if isSelf {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { composeStory = true } label: { Image(systemName: "plus.circle.dashed").accessibilityLabel("Новая история") }
+                    Button { composeStory = true } label: { Label("Новая история", systemImage: "plus.circle.dashed") }
                     Button("Изм.") { editSheet = true }.fontWeight(.semibold)
                 }
             }

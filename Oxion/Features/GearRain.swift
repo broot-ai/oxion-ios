@@ -558,7 +558,7 @@ struct GearRainLoadingView: View {
         .onAppear {
             withAnimation(.easeOut(duration: 0.5)) { appear = true }
             guard scene == nil, !reduceMotion, PowerSaver.allowsNow(.interface) else { return }
-            let b = UIScreen.main.bounds.size
+            let b = OxScreen.size
             let s = GearRainScene(size: b)
             s.ropeFirst = ropeFirst
             s.haptics = GearHaptics(level: OxHaptics.level)

@@ -66,7 +66,7 @@ struct ProfileView: View {
         .toolbar {
             // как в Telegram: слева QR, справа поиск и «Изм.»
             ToolbarItem(placement: .topBarLeading) {
-                Button { showCard = true } label: { Image(systemName: "qrcode").accessibilityLabel("Мой QR-код") }
+                Button { showCard = true } label: { Label("Мой QR-код", systemImage: "qrcode") }
             }
             ToolbarItem(placement: .principal) {
                 // при прокрутке имя становится заголовком
@@ -78,7 +78,7 @@ struct ProfileView: View {
                 Button {
                     withAnimation(.snappy) { searchMode = true }
                     Task { try? await Task.sleep(for: .milliseconds(150)); searchFocused = true }
-                } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Поиск") }
+                } label: { Label("Поиск", systemImage: "magnifyingglass") }
                 Button("Изм.") { editSheet = true }.fontWeight(.semibold)
             }
         }

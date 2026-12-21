@@ -382,7 +382,7 @@ struct MyCardSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") }
                 }
                 // слева NFC, справа QR — две одинаковые кнопки в одном ряду
                 ToolbarItem(placement: .topBarTrailing) {

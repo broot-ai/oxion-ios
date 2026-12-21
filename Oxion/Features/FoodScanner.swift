@@ -181,7 +181,7 @@ struct LabelScannerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { openDiary = true } label: { Image(systemName: "fork.knife.circle").accessibilityLabel("Питание") }
+                Button { openDiary = true } label: { Label("Питание", systemImage: "fork.knife.circle") }
             }
         }
         .navigationDestination(isPresented: $openDiary) { FoodDiaryView() }
@@ -543,7 +543,7 @@ struct FoodDiaryView: View {
         .toolbar {
             if own {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { scan = true } label: { Image(systemName: "text.viewfinder").accessibilityLabel("Сканировать") }
+                    Button { scan = true } label: { Label("Сканировать", systemImage: "text.viewfinder") }
                 }
             }
         }

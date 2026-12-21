@@ -202,7 +202,7 @@ struct FeedView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { compose = ComposeRequest() } label: { Image(systemName: "square.and.pencil").accessibilityLabel("Написать") }
+                    Button { compose = ComposeRequest() } label: { Label("Написать", systemImage: "square.and.pencil") }
                         .accessibilityLabel("Новая публикация")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -213,7 +213,7 @@ struct FeedView: View {
                         }
                         .accessibilityLabel(compact ? "Показать посты целиком" : "Компактная лента")
                     }
-                    Button { path.append(.friends) } label: { Image(systemName: "person.2.fill").accessibilityLabel("Люди") }
+                    Button { path.append(.friends) } label: { Label("Люди", systemImage: "person.2.fill") }
                         .accessibilityLabel("Друзья")
                     Button { path.append(.search) } label: { Image(systemName: "magnifyingglass").accessibilityLabel("Поиск") }
                 }

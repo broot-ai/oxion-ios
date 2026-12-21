@@ -120,7 +120,7 @@ struct TrainersView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { model.showFavorites = true } label: { Image(systemName: "heart").accessibilityLabel("Нравится") }
+                    Button { model.showFavorites = true } label: { Label("Нравится", systemImage: "heart") }
                         .accessibilityLabel("Избранные")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -131,7 +131,7 @@ struct TrainersView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down").accessibilityLabel("Сортировка")
+                        Label("Сортировка", systemImage: "arrow.up.arrow.down")
                     }
                 }
             }

@@ -113,7 +113,7 @@ struct MessageRequestsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showInfo = true } label: { Image(systemName: "info.circle").accessibilityLabel("Подробнее") }
+                Button { showInfo = true } label: { Label("Подробнее", systemImage: "info.circle") }
             }
         }
         .sheet(isPresented: $showInfo) {

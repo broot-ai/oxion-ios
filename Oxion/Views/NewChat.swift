@@ -110,10 +110,10 @@ struct NewMessageSheet: View {
                             Text("по времени захода").tag("seen")
                             Text("по имени").tag("name")
                         }
-                    } label: { Image(systemName: "line.3.horizontal.decrease").accessibilityLabel("Фильтр") }
+                    } label: { Label("Фильтр", systemImage: "line.3.horizontal.decrease") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") }
                 }
             }
             .task { await loadContacts() }

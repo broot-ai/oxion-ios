@@ -281,7 +281,7 @@ struct RingLightScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                     .padding(.horizontal, mode == .stories ? 0 : 0)
                     .aspectRatio(mode == .stories ? 9.0 / 16.0 : nil, contentMode: .fit)
-                    .padding(light.band * 0.6 * UIScreen.main.bounds.width)
+                    .padding(light.band * 0.6 * OxScreen.size.width)
             } else if cam.denied {
                 ContentUnavailableView("Нет доступа к камере", systemImage: "camera.fill",
                                        description: Text("Разрешите камеру в Настройках, чтобы подсветка работала вместе с камерой"))

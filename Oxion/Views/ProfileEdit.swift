@@ -148,7 +148,7 @@ struct EditMyProfileView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
                         if asSheet { dismiss() } else { fill(force: true); focus = nil }
-                    } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    } label: { Label("Закрыть", systemImage: "xmark") }
                 }
             }
         }

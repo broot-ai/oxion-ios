@@ -534,7 +534,7 @@ struct AICoachView: View {
                             items = []
                         }
                     }
-                } label: { Image(systemName: "trash").accessibilityLabel("Удалить") }
+                } label: { Label("Удалить", systemImage: "trash") }
             }
         }
         .safeAreaInset(edge: .bottom) {

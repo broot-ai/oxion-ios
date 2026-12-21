@@ -20,6 +20,8 @@ struct OXIONMorphConfiguration {
     /// Где островок на этом iPhone (в точках экрана). nil — островка нет (вырез или кнопка «Домой»).
     static func islandRect(safeTop: CGFloat, screenWidth: CGFloat) -> CGRect? {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return nil }
+        // iPhone Duo: внутренний экран широкий, островок/камеры в других местах — эффект не рисуем
+        guard OxScreen.isClassicPhone else { return nil }
         // у моделей с островком верхний отступ 59–68 pt; у моделей с вырезом — 44–50
         guard safeTop >= 58 else { return nil }
         let width: CGFloat = 126, height: CGFloat = 37.33

@@ -166,7 +166,7 @@ struct ChatSummarySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") }
                 }
                 ToolbarItem(placement: .primaryAction) { menu }
             }
@@ -568,7 +568,7 @@ struct SummaryCalendarSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                    Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottom }

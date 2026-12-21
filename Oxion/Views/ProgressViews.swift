@@ -53,7 +53,7 @@ struct ProgressHubView: View {
         .navigationTitle("Прогресс")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { privacy = true } label: { Image(systemName: "lock.shield").accessibilityLabel("Защита") }
+                Button { privacy = true } label: { Label("Защита", systemImage: "lock.shield") }
             }
         }
         .sheet(isPresented: $addPhoto) { AddProgressPhotoSheet() }

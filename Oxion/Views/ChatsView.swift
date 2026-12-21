@@ -249,7 +249,7 @@ struct ChatsView: View {
                 }
                 if !editing {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { newChat = true } label: { Image(systemName: "square.and.pencil").accessibilityLabel("Написать") }
+                        Button { newChat = true } label: { Label("Написать", systemImage: "square.and.pencil") }
                             .accessibilityLabel("Написать сообщение")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
@@ -1968,7 +1968,7 @@ struct PlainComposer: View {
 enum ScreenCorner {
     /// скругление углов экрана iPhone (только публичные API): оценка по размеру экрана
     static let radius: CGFloat = {
-        let b = UIScreen.main.bounds
+        let b = OxScreen.bounds
         let w = min(b.width, b.height), h = max(b.width, b.height)
         guard h / w > 2 else { return 0 }              // iPhone SE и другие с кнопкой «Домой» — прямые углы
         switch w {

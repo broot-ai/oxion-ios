@@ -763,7 +763,7 @@ struct StorePageView: View {
         .background(Color.oxBg)
         .navigationTitle(store?.name ?? "Магазин")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") } } }
         .sheet(item: Binding(get: { openProduct.map { AppModel.IdBox(id: $0) } }, set: { openProduct = $0?.id })) { b in
             NavigationStack { ProductView(productId: b.id, onCart: { _ in }) }
         }

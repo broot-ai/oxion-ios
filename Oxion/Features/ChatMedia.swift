@@ -361,7 +361,7 @@ private struct RecordingOverlay: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .frame(width: UIScreen.main.bounds.width - 24)
+                .frame(width: OxScreen.size.width - 24)
                 .glassEffect(.regular, in: .capsule)
                 .offset(x: 6, y: -2)
             }

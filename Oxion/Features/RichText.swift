@@ -594,7 +594,7 @@ struct SpoilerText: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: SpoilerTextView, context: Context) -> CGSize? {
-        let w = proposal.width ?? UIScreen.main.bounds.width - 80
+        let w = proposal.width ?? OxScreen.size.width - 80
         let h = uiView.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
         return CGSize(width: w, height: ceil(h))
     }

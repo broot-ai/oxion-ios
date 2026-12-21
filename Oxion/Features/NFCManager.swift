@@ -112,7 +112,7 @@ struct NFCManagerView: View {
                 } label: { Image(systemName: "line.3.horizontal.decrease.circle").accessibilityLabel("Фильтр и сортировка") }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { writing = true } label: { Image(systemName: "plus").accessibilityLabel("Записать метку") }
+                Button { writing = true } label: { Label("Записать метку", systemImage: "plus") }
             }
         }
         .sheet(isPresented: $writing) { NFCWriteSheet(onDone: { Task { await load() } }) }

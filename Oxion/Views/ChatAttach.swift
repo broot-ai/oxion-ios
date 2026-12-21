@@ -146,7 +146,7 @@ struct ChatAttachSheet: View {
                                 dismiss()
                             }, onHeight: { h in
                                 // шторка ровно по содержимому вкладки «Подарок» (+ заголовок)
-                                let full = min(h + 64, UIScreen.main.bounds.height - 60)
+                                let full = min(h + 64, OxScreen.size.height - 60)
                                 guard abs(full - giftH) > 4 else { return }
                                 giftH = full
                                 if tab == .gift { withAnimation(.spring(duration: 0.35)) { detent = .height(full) } }
@@ -168,7 +168,7 @@ struct ChatAttachSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {
-                        Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") }
+                        Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") }
                         if hasSelection {
                             Button {
                                 withAnimation(.snappy) { g.selected.removeAll() }

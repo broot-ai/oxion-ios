@@ -5,6 +5,17 @@ import UserNotifications
 
 /// Делегат приложения: меню при удержании иконки (быстрые действия) и фоновое обновление контента.
 final class OxAppDelegate: NSObject, UIApplicationDelegate {
+    /// Обычный iPhone — только портрет (как раньше). Широкое окно (iPhone Duo открыт, многозадачность) — любые повороты,
+    /// чтобы приложение занимало весь внутренний экран, а не стояло узкой полосой.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        guard let w = window ?? (application.connectedScenes.first as? UIWindowScene)?.keyWindow else { return .portrait }
+        let s = w.windowScene?.screen.bounds.size ?? w.bounds.size
+        let short = min(s.width, s.height), long = max(s.width, s.height)
+        // классический iPhone: узкий длинный экран
+        if short <= 500 && long / max(1, short) > 1.9 { return .portrait }
+        return .allButUpsideDown
+    }
+
     static let refreshId = "ru.oxion.app.refresh"
 
     func application(_ application: UIApplication,

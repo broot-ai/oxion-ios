@@ -64,8 +64,12 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageRespectsSafeAreaInsets: true
+        # iPhone Duo открывается в ширину: приложение должно уметь поворачиваться.
+        # На обычном iPhone поворот ограничен портретом в AppDelegate (supportedInterfaceOrientationsFor).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         LSApplicationQueriesSchemes:
           - tg
           - instagram-stories

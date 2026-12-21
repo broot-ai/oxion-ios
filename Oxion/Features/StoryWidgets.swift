@@ -408,7 +408,7 @@ struct StoryWidgetsSheet: View {
             .background(Color(white: 0.08))
             .navigationTitle("Результаты")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark").accessibilityLabel("Закрыть") } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Label("Закрыть", systemImage: "xmark") } } }
             .task { await load() }
         }
         .preferredColorScheme(.dark)

@@ -145,7 +145,7 @@ final class StoryCameraModel: NSObject, AVCapturePhotoCaptureDelegate, AVCapture
                 return
             }
             let r = pl.convert(t.bounds, to: nil)
-            let sb = UIScreen.main.bounds
+            let sb = OxScreen.bounds
             guard sb.width > 0 else { return }
             light.face = CGRect(x: r.minX / sb.width, y: r.minY / sb.height, width: r.width / sb.width, height: r.height / sb.height)
         }

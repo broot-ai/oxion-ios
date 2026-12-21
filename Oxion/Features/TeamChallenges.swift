@@ -237,7 +237,7 @@ struct TeamChallengeDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(role: .destructive) { remove() } label: { Label("Удалить челлендж", systemImage: "trash") }
-                    } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё") }
+                    } label: { Label("Ещё", systemImage: "line.3.horizontal") }
                 }
             }
         }

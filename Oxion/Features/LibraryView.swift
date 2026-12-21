@@ -66,7 +66,7 @@ struct LibraryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { importing = true } label: { Image(systemName: "plus").accessibilityLabel("Добавить файлы") }
+                Button { importing = true } label: { Label("Добавить файлы", systemImage: "plus") }
             }
             if !entries.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -264,7 +264,7 @@ private struct NoteSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { UIPasteboard.general.string = entry.text; Haptic.success() } label: { Image(systemName: "doc.on.doc").accessibilityLabel("Скопировать") }
+                    Button { UIPasteboard.general.string = entry.text; Haptic.success() } label: { Label("Скопировать", systemImage: "doc.on.doc") }
                 }
             }
         }
