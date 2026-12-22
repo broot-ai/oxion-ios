@@ -1,0 +1,622 @@
+# vibemac:2 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
+name: VibeMac
+run-name: VibeMac ${{ inputs.build_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      build_id: { description: Номер сборки, required: true, type: string }
+      mode: { description: "xcode, repo или url", required: true, type: string, default: xcode }
+      url: { description: Адрес сайта, required: false, type: string }
+      app_name: { description: Название, required: true, type: string, default: App }
+      bundle_id: { description: ID приложения, required: true, type: string, default: app.vibemac.demo }
+      root: { description: Папка проекта, required: false, type: string, default: "." }
+      scheme: { description: Схема Xcode, required: false, type: string }
+      configuration: { description: Debug или Release, required: false, type: string, default: Release }
+      sim: { description: Настройки симулятора в JSON, required: false, type: string, default: "{}" }
+      flow: { description: Сценарий проверки в JSON, required: false, type: string, default: "[]" }
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MB_MODE: ${{ inputs.mode }}
+      MB_URL: ${{ inputs.url }}
+      MB_NAME: ${{ inputs.app_name }}
+      MB_BUNDLE: ${{ inputs.bundle_id }}
+      MB_ROOT: ${{ inputs.root }}
+      MB_SCHEME: ${{ inputs.scheme }}
+      MB_CONFIG: ${{ inputs.configuration }}
+      MB_SIM: ${{ inputs.sim }}
+      MB_FLOW: ${{ inputs.flow }}
+    steps:
+      - name: Скачиваем код
+        uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - name: Включаем iPhone
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
+          xcrun simctl list devices available -j > "$T/devices.json"
+          # В команды попадают только проверенные значения
+          python3 - "$T/devices.json" "$T/screens/info.json" > "$T/sim.env" <<'PY'
+          import json, os, re, shlex, sys
+          want = json.loads(os.environ.get("MB_SIM") or "{}")
+          found = []
+          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if m:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          v = (int(m[1]), int(m[2]))
+                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
+          if not found: sys.exit("Симулятор iPhone не найден")
+          same, v, _, name, udid = max(found)
+          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
+          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
+          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
+                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
+                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
+          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
+          PY
+          . "$T/sim.env"; cat "$T/screens/info.json"; echo
+          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
+      - name: Собираем проект Xcode
+        if: env.MB_MODE == 'xcode'
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::[$1] $2"; exit 1; }
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/out" "$T/device" "$T/sim"
+          cd "$GITHUB_WORKSPACE/$MB_ROOT" 2>/dev/null || fail MB_ROOT "Папка $MB_ROOT не найдена"
+          xcodebuild -version
+          look() { find . -maxdepth 4 -name "$1" -not -path '*/Pods/*' -not -path '*/node_modules/*' -not -path '*.xcodeproj/*' -print | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-; }
+          proj=$(look '*.xcodeproj')
+          if [ -z "$proj" ]; then
+            spec=$(look project.yml)
+            [ -n "$spec" ] || fail MB_NO_XCODE "Не найден проект Xcode (.xcodeproj или project.yml)"
+            # XcodeGen берём готовым файлом с GitHub и сверяем, Homebrew на этих Mac иногда падает
+            if ! command -v xcodegen >/dev/null; then
+              X="$RUNNER_TEMP/xcodegen"; mkdir -p "$X"
+              if curl -fsSL --retry 4 --retry-all-errors --max-time 180 -o "$X/x.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $X/x.zip" | shasum -a 256 -c -; then unzip -qo "$X/x.zip" -d "$X"; export PATH="$X/xcodegen/bin:$PATH"; fi
+              command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen || true
+              command -v xcodegen >/dev/null || { echo "::error::[MB_TOOL] Не установился XcodeGen"; exit 1; }
+            fi
+            (cd "$(dirname "$spec")" && xcodegen generate)
+            proj=$(look '*.xcodeproj')
+          fi
+          cd "$(dirname "$proj")"
+          if [ -f Podfile ]; then pod install || fail MB_INSTALL "Не установились библиотеки CocoaPods"; fi
+          space=$(find . -maxdepth 1 -name '*.xcworkspace' -print | head -n 1)
+          if [ -n "$space" ]; then box=(-workspace "$space"); else box=(-project "$(basename "$proj")"); fi
+          xcodebuild -list -json "${box[@]}" > "$T/list.json"
+          scheme=$(python3 - "$T/list.json" <<'PY'
+          import json, os, sys
+          raw = open(sys.argv[1]).read(); d = json.loads(raw[raw.index("{"):])
+          names = (d.get("workspace") or d.get("project"))["schemes"]
+          want = os.environ.get("MB_SCHEME", "")
+          good = [n for n in names if not n.lower().endswith("tests") and not n.startswith("Pods")]
+          print("Схемы:", ", ".join(names), file=sys.stderr)
+          print(want if want in names else "" if want else (good or [""])[0])
+          PY
+          )
+          [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
+          echo "Собираем схему: $scheme"
+          go() { # платформа папка
+            xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=$1" \
+              -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+              CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build || fail MB_XCODE "Xcode не собрал проект"
+            local app; app=$(find "$T/dd/Build/Products/$MB_CONFIG-$3" -maxdepth 1 -name '*.app' -print | head -n 1)
+            [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
+            cp -R "$app" "$T/$2/"
+          }
+          go "iOS" device iphoneos
+          go "iOS Simulator" sim iphonesimulator
+          mkdir -p "$T/Payload"; cp -R "$T"/device/*.app "$T/Payload/"
+          (cd "$T" && zip -qry out/App.ipa Payload)
+          ls -lh "$T/out/App.ipa"
+      - name: Собираем сайт
+        if: env.MB_MODE == 'repo'
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::[$1] $2"; exit 1; }
+          WWW="$RUNNER_TEMP/mb/www"; mkdir -p "$WWW"
+          cd "$GITHUB_WORKSPACE/$MB_ROOT" 2>/dev/null || fail MB_ROOT "Папка $MB_ROOT не найдена"
+          built=no
+          if [ -f package.json ] && node -e 'process.exit((require("./package.json").scripts||{}).build?0:1)'; then
+            built=yes
+            if [ -f bun.lock ] || [ -f bun.lockb ]; then
+              npm i -g bun; bun install || fail MB_INSTALL "Не установились зависимости"; run="bun run build"
+            elif [ -f pnpm-lock.yaml ]; then
+              npm i -g pnpm; pnpm install --no-frozen-lockfile || fail MB_INSTALL "Не установились зависимости"; run="pnpm run build"
+            elif [ -f yarn.lock ]; then
+              command -v yarn >/dev/null || npm i -g yarn
+              yarn install || fail MB_INSTALL "Не установились зависимости"; run="yarn run build"
+            else
+              if [ -f package-lock.json ]; then npm ci || npm install || fail MB_INSTALL "Не установились зависимости"
+              else npm install || fail MB_INSTALL "Не установились зависимости"; fi
+              run="npm run build"
+            fi
+            $run || fail MB_BUILD "Команда build завершилась с ошибкой"
+            dirs="dist build out dist/client .output/public www _site docs public"
+          else
+            dirs=". docs public dist build out www"
+          fi
+          found=""
+          for d in $dirs dist/*/browser; do
+            if [ -f "$d/index.html" ]; then found="$d"; break; fi
+          done
+          [ -n "$found" ] || fail MB_NO_INDEX "Не найден index.html (сборка: $built)"
+          echo "Берём сайт из папки: $found"
+          rsync -a --exclude .git --exclude .github --exclude node_modules --exclude '.env*' "$found/" "$WWW/"
+      - name: Собираем приложение из сайта
+        if: env.MB_MODE != 'xcode'
+        shell: bash
+        run: |
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T"
+          cat > "$T/App.swift" <<'MB_EOF'
+          import UIKit
+          import WebKit
+          import UniformTypeIdentifiers
+
+          @main
+          final class AppDelegate: UIResponder, UIApplicationDelegate {
+              func application(_ application: UIApplication,
+                               didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
+
+              func application(_ application: UIApplication,
+                               configurationForConnecting session: UISceneSession,
+                               options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+                  let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+                  config.delegateClass = SceneDelegate.self
+                  return config
+              }
+          }
+
+          final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+              var window: UIWindow?
+
+              func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+                  guard let scene = scene as? UIWindowScene else { return }
+                  let window = UIWindow(windowScene: scene)
+                  window.rootViewController = WebController()
+                  window.makeKeyAndVisible()
+                  self.window = window
+              }
+          }
+
+          /// Отдаёт файлы сайта, которые лежат внутри приложения.
+          final class LocalFiles: NSObject, WKURLSchemeHandler {
+              private let root = Bundle.main.bundleURL.appendingPathComponent("www").standardizedFileURL
+
+              private func file(_ path: String) -> URL? {
+                  let url = root.appendingPathComponent(path).standardizedFileURL
+                  guard url.path == root.path || url.path.hasPrefix(root.path + "/") else { return nil }
+                  var isDir: ObjCBool = false
+                  guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { return nil }
+                  if !isDir.boolValue { return url }
+                  let index = url.appendingPathComponent("index.html")
+                  return FileManager.default.fileExists(atPath: index.path) ? index : nil
+              }
+
+              private func resolve(_ path: String) -> URL? {
+                  if let found = file(path) ?? file(path + ".html") { return found }
+                  // Сайт мог быть собран для адреса вида /имя-проекта/
+                  let parts = path.split(separator: "/")
+                  if parts.count > 1, let found = file(parts.dropFirst().joined(separator: "/")) { return found }
+                  // Адрес страницы внутри приложения, а не файл
+                  return (path as NSString).pathExtension.isEmpty ? file("index.html") : nil
+              }
+
+              private func mime(_ url: URL) -> String {
+                  switch url.pathExtension.lowercased() {
+                  case "html", "htm": return "text/html; charset=utf-8"
+                  case "js", "mjs": return "text/javascript; charset=utf-8"
+                  case "css": return "text/css; charset=utf-8"
+                  case "json", "map", "webmanifest": return "application/json; charset=utf-8"
+                  case "svg": return "image/svg+xml"
+                  case "wasm": return "application/wasm"
+                  default: return UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                  }
+              }
+
+              func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+                  guard let url = task.request.url else { return }
+                  let found = resolve(url.path)
+                  let data = found.flatMap { try? Data(contentsOf: $0) }
+                  let headers = ["Content-Type": found.map(mime) ?? "text/plain",
+                                 "Content-Length": String(data?.count ?? 0)]
+                  guard let response = HTTPURLResponse(url: url, statusCode: data == nil ? 404 : 200,
+                                                       httpVersion: "HTTP/1.1", headerFields: headers) else { return }
+                  task.didReceive(response)
+                  task.didReceive(data ?? Data())
+                  task.didFinish()
+              }
+
+              func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+          }
+
+          final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+              private var web: WKWebView!
+              private let problem = UIStackView()
+              private var toured = false
+              private let start = URL(string: Bundle.main.object(forInfoDictionaryKey: "MBStartURL") as? String ?? "")
+                  ?? URL(string: "app://localhost/")!
+
+              override func viewDidLoad() {
+                  super.viewDidLoad()
+                  view.backgroundColor = .systemBackground
+                  let config = WKWebViewConfiguration()
+                  config.allowsInlineMediaPlayback = true
+                  config.setURLSchemeHandler(LocalFiles(), forURLScheme: "app")
+                  web = WKWebView(frame: view.bounds, configuration: config)
+                  web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                  web.navigationDelegate = self
+                  web.uiDelegate = self
+                  web.allowsBackForwardNavigationGestures = true
+                  view.addSubview(web)
+                  setUpProblem()
+                  load()
+              }
+
+              private func setUpProblem() {
+                  let label = UILabel()
+                  label.text = "Не удалось открыть страницу. Проверьте интернет."
+                  label.numberOfLines = 0
+                  label.textAlignment = .center
+                  let button = UIButton(type: .system)
+                  button.setTitle("Повторить", for: .normal)
+                  button.addAction(UIAction { [weak self] _ in self?.load() }, for: .touchUpInside)
+                  problem.axis = .vertical
+                  problem.spacing = 16
+                  problem.isHidden = true
+                  problem.addArrangedSubview(label)
+                  problem.addArrangedSubview(button)
+                  problem.translatesAutoresizingMaskIntoConstraints = false
+                  view.addSubview(problem)
+                  NSLayoutConstraint.activate([
+                      problem.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+                      problem.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32),
+                      problem.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32)
+                  ])
+              }
+
+              private func load() {
+                  problem.isHidden = true
+                  web.isHidden = false
+                  web.load(URLRequest(url: start))
+              }
+
+              func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+                  let code = (error as NSError).code
+                  if code == NSURLErrorCancelled || code == 102 { return }
+                  web.isHidden = true
+                  problem.isHidden = false
+              }
+
+              /// Во время съёмки экрана приложение само прокручивает страницу.
+              func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+                  guard !toured, ProcessInfo.processInfo.arguments.contains("-MBTour") else { return }
+                  toured = true
+                  let js = "setTimeout(function(){window.scrollTo({top:(document.documentElement.scrollHeight-innerHeight)/2,behavior:'smooth'})},9000);" +
+                           "setTimeout(function(){window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'})},14000);0"
+                  webView.evaluateJavaScript(js, completionHandler: nil)
+              }
+
+              func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                           decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                  guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return decisionHandler(.allow) }
+                  let isWeb = ["http", "https"].contains(scheme)
+                  let isInner = ["app", "about", "blob", "data"].contains(scheme)
+                  let leaves = isWeb && action.navigationType == .linkActivated && url.host != start.host
+                  if leaves || (!isWeb && !isInner) {
+                      UIApplication.shared.open(url)
+                      return decisionHandler(.cancel)
+                  }
+                  decisionHandler(.allow)
+              }
+
+              func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                           for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+                  if let url = action.request.url {
+                      if url.host == start.host { webView.load(action.request) } else { UIApplication.shared.open(url) }
+                  }
+                  return nil
+              }
+
+              func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                           initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+                  let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+                  alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+                  present(alert, animated: true)
+              }
+
+              func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                           initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+                  let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+                  alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in completionHandler(false) })
+                  alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+                  present(alert, animated: true)
+              }
+          }
+          MB_EOF
+          cat > "$T/icon.swift" <<'MB_EOF'
+          import AppKit
+          // icon.swift <выход.png> <буква> [картинка]
+          let args = CommandLine.arguments
+          let size = 1024
+          let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+          let full = CGRect(x: 0, y: 0, width: size, height: size)
+          NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+          if args.count > 3, let image = NSImage(contentsOfFile: args[3]) {
+              context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+              context.fill(full)
+              image.draw(in: full)
+          } else {
+              context.setFillColor(CGColor(red: 0.04, green: 0.36, blue: 0.30, alpha: 1))
+              context.fill(full)
+              let text = NSAttributedString(string: args[2], attributes: [
+                  .font: NSFont.systemFont(ofSize: 600, weight: .bold), .foregroundColor: NSColor.white])
+              let box = text.size()
+              text.draw(at: NSPoint(x: (1024 - box.width) / 2, y: (1024 - box.height) / 2))
+          }
+          let png = NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!
+          try png.write(to: URL(fileURLWithPath: args[1]))
+          MB_EOF
+          cat > "$T/plist.py" <<'MB_EOF'
+          import os, plistlib, re, sys
+          out, www = sys.argv[1], sys.argv[2]
+          start = os.environ.get("MB_URL", "") if os.environ["MB_MODE"] == "url" else "app://localhost/"
+          if os.environ["MB_MODE"] == "repo":
+              # Сайт собран для адреса /имя-проекта/ : открываем именно его
+              html = open(os.path.join(www, "index.html"), encoding="utf-8", errors="ignore").read()
+              m = re.search(r'(?:src|href)=["\']/([\w.-]+)/[^"\']+\.(?:js|css)', html)
+              if m and not os.path.exists(os.path.join(www, m.group(1))):
+                  start += m.group(1) + "/"
+          icons = lambda *n: {"CFBundlePrimaryIcon": {"CFBundleIconFiles": list(n)}}
+          name = os.environ["MB_NAME"]
+          info = {
+              "CFBundleName": name, "CFBundleDisplayName": name, "CFBundleExecutable": "App",
+              "CFBundleIdentifier": os.environ["MB_BUNDLE"], "CFBundlePackageType": "APPL",
+              "CFBundleInfoDictionaryVersion": "6.0", "CFBundleShortVersionString": "1.0",
+              "CFBundleVersion": os.environ.get("GITHUB_RUN_NUMBER", "1"), "CFBundleDevelopmentRegion": "ru",
+              "LSRequiresIPhoneOS": True, "MinimumOSVersion": "16.0", "UIDeviceFamily": [1, 2],
+              "CFBundleSupportedPlatforms": [os.environ["MB_PLATFORM"]],
+              "UILaunchScreen": {}, "ITSAppUsesNonExemptEncryption": False, "MBStartURL": start,
+              "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": False, "UISceneConfigurations": {}},
+              "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft",
+                                                   "UIInterfaceOrientationLandscapeRight"],
+              "UISupportedInterfaceOrientations~ipad": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+                                                        "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+              "NSCameraUsageDescription": "Нужно, чтобы сделать фото или видео.",
+              "NSMicrophoneUsageDescription": "Нужно, чтобы записать звук.",
+              "NSPhotoLibraryUsageDescription": "Нужно, чтобы выбрать фото.",
+              "NSLocationWhenInUseUsageDescription": "Нужно, чтобы показать, где вы находитесь.",
+              "CFBundleIcons": icons("AppIcon60x60"),
+              "CFBundleIcons~ipad": icons("AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5"),
+          }
+          with open(out, "wb") as f:
+              plistlib.dump(info, f)
+          print("Стартовая страница:", start)
+          MB_EOF
+          set -euo pipefail
+          fail() { echo "::error::[$1] $2"; exit 1; }
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/www" "$T/icons" "$T/out"
+          xcodebuild -version
+          # Иконка: из проекта, а если её нет, то первая буква названия
+          pic=""
+          for n in icon-1024.png icon-512.png icon-512x512.png android-chrome-512x512.png logo512.png pwa-512x512.png apple-touch-icon.png icon-192.png logo192.png icon.png logo.png; do
+            pic=$(find "$T/www" "$GITHUB_WORKSPACE" -name "$n" -not -path '*/node_modules/*' -print 2>/dev/null | head -n 1 || true)
+            if [ -n "$pic" ]; then break; fi
+          done
+          letter=$(python3 -c 'import os;print(os.environ["MB_NAME"].strip()[0].upper())')
+          if [ -n "$pic" ]; then swift "$T/icon.swift" "$T/icon.png" "$letter" "$pic"; else swift "$T/icon.swift" "$T/icon.png" "$letter"; fi
+          mk() { sips -z "$1" "$1" "$T/icon.png" --out "$T/icons/$2" >/dev/null; }
+          mk 120 "AppIcon60x60@2x.png"; mk 180 "AppIcon60x60@3x.png"
+          mk 152 "AppIcon76x76@2x~ipad.png"; mk 167 "AppIcon83.5x83.5@2x~ipad.png"
+
+          make_app() { # sdk target папка платформа
+            local app="$T/$3/App.app"; mkdir -p "$app"
+            xcrun --sdk "$1" swiftc -swift-version 5 -O -parse-as-library -target "$2" "$T/App.swift" -o "$app/App" \
+              || fail MB_SWIFT "Не собралась оболочка приложения"
+            cp "$T"/icons/* "$app/"
+            if [ "$MB_MODE" = repo ]; then cp -R "$T/www" "$app/www"; fi
+            MB_PLATFORM="$4" python3 "$T/plist.py" "$app/Info.plist" "$T/www"
+            printf 'APPL????' > "$app/PkgInfo"
+          }
+          make_app iphoneos arm64-apple-ios16.0 device iPhoneOS
+          make_app iphonesimulator "$(uname -m)-apple-ios16.0-simulator" sim iPhoneSimulator
+          codesign --force -s - "$T/sim/App.app"
+          mkdir -p "$T/Payload"; cp -R "$T/device/App.app" "$T/Payload/"
+          (cd "$T" && zip -qry out/App.ipa Payload)
+          ls -lh "$T/out/App.ipa"
+      - name: Сохраняем IPA
+        uses: actions/upload-artifact@v6
+        with: { name: "vibemac-ipa", path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Запускаем на iPhone
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/mb/Flow.swift" <<'MB_EOF'
+          import XCTest
+
+          /// Проходит сценарий из JSON: нажимает, печатает, проверяет текст и снимает экран.
+          final class FlowTests: XCTestCase {
+              private let env = ProcessInfo.processInfo.environment
+              private var app: XCUIApplication!
+              private var folder: URL { URL(fileURLWithPath: env["VM_OUT"]!) }
+              private var results: [[String: Any]] = []
+              private var shots = 1
+
+              private func find(_ text: String) -> XCUIElement {
+                  let exact = NSPredicate(format: "label ==[c] %@ OR identifier == %@ OR placeholderValue ==[c] %@ OR title ==[c] %@", text, text, text, text)
+                  let part = NSPredicate(format: "label CONTAINS[c] %@ OR placeholderValue CONTAINS[c] %@", text, text)
+                  let all = app.descendants(matching: .any)
+                  for query in [app.buttons.matching(exact), all.matching(exact), all.matching(part)] {
+                      let hit = query.allElementsBoundByIndex.prefix(8).first { $0.exists && $0.isHittable }
+                      if let hit { return hit }
+                  }
+                  return all.matching(part).firstMatch
+              }
+
+              private func wait(_ text: String, seconds: TimeInterval = 8) -> XCUIElement? {
+                  let end = Date().addingTimeInterval(seconds)
+                  repeat {
+                      let element = find(text)
+                      if element.exists { return element }
+                      Thread.sleep(forTimeInterval: 0.4)
+                  } while Date() < end
+                  return nil
+              }
+
+              private func shot() -> String {
+                  shots += 1
+                  let name = "\(shots).png"
+                  try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name))
+                  return name
+              }
+
+              private func run(_ step: [String: Any]) -> String? {
+                  if let text = step["tap"] as? String {
+                      guard let element = wait(text) else { return "Не нашли на экране «\(text)»" }
+                      if element.isHittable { element.tap() } else { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                  } else if let text = step["type"] as? String {
+                      let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+                      if !focused.waitForExistence(timeout: 2) {
+                          let field = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", [49, 50, 52, 45])).firstMatch
+                          guard field.exists else { return "Нет поля для ввода текста" }
+                          field.tap()
+                      }
+                      app.typeText(text)
+                  } else if let text = step["see"] as? String {
+                      if wait(text) == nil { return "На экране нет «\(text)»" }
+                  } else if let text = step["gone"] as? String {
+                      Thread.sleep(forTimeInterval: 1)
+                      if find(text).exists { return "«\(text)» всё ещё на экране" }
+                  } else if let side = step["swipe"] as? String {
+                      switch side { case "down": app.swipeDown(); case "left": app.swipeLeft(); case "right": app.swipeRight(); default: app.swipeUp() }
+                  } else if let seconds = step["wait"] as? Double {
+                      Thread.sleep(forTimeInterval: min(max(seconds, 0), 15))
+                  } else if step["back"] != nil {
+                      let button = app.navigationBars.buttons.firstMatch
+                      guard button.exists else { return "Кнопки «Назад» нет" }
+                      button.tap()
+                  }
+                  return app.state == .notRunning ? "Приложение закрылось" : nil
+              }
+
+              private func screenText() -> String {
+                  var lines: [String] = []
+                  for element in app.descendants(matching: .any).allElementsBoundByIndex.prefix(400) {
+                      let label = element.label, value = (element.value as? String) ?? ""
+                      if label.isEmpty && value.isEmpty { continue }
+                      let kind: String
+                      switch element.elementType {
+                      case .button: kind = "кнопка"; case .staticText: kind = "текст"; case .textField, .secureTextField, .searchField, .textView: kind = "поле"
+                      case .switch, .toggle: kind = "переключатель"; case .image: kind = "картинка"; case .link: kind = "ссылка"; case .navigationBar: kind = "заголовок"; case .tab: kind = "вкладка"
+                      default: continue
+                      }
+                      let line = "\(kind): \(label)\(value.isEmpty || value == label ? "" : " = \(value)")"
+                      if !lines.contains(line) { lines.append(line) }
+                  }
+                  return lines.joined(separator: "\n")
+              }
+
+              func testFlow() throws {
+                  continueAfterFailure = true
+                  app = XCUIApplication(bundleIdentifier: env["VM_BUNDLE"]!)
+                  addUIInterruptionMonitor(withDescription: "system") { alert in
+                      for name in ["Allow", "OK", "Разрешить", "Allow While Using App"] where alert.buttons[name].exists { alert.buttons[name].tap(); return true }
+                      return false
+                  }
+                  app.launch()
+                  _ = app.wait(for: .runningForeground, timeout: 20)
+                  Thread.sleep(forTimeInterval: 1.5)
+                  let steps = (try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: env["VM_FLOW"]!)))) as? [[String: Any]] ?? []
+                  for step in steps {
+                      if step["shot"] != nil { Thread.sleep(forTimeInterval: 0.7); results.append(["ok": true, "shot": shot()]); continue }
+                      let problem = run(step)
+                      Thread.sleep(forTimeInterval: 0.5)
+                      if let problem { results.append(["ok": false, "error": problem, "shot": shot()]); break }
+                      results.append(["ok": true])
+                  }
+                  if app.state != .notRunning {
+                      if (results.last?["shot"] as? String) == nil { results.append(["ok": true, "end": true, "shot": shot()]) }
+                      try? screenText().write(to: folder.appendingPathComponent("screen.txt"), atomically: true, encoding: .utf8)
+                  }
+                  try JSONSerialization.data(withJSONObject: results).write(to: folder.appendingPathComponent("flow.json"))
+              }
+          }
+          MB_EOF
+          set -euo pipefail
+          T="$RUNNER_TEMP/mb"; S="$T/screens"; . "$T/sim.env"
+          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
+          start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"
+          xcrun simctl ui "$DEV" appearance "$LOOK" || true
+          xcrun simctl ui "$DEV" content_size "$TEXT" || true
+          xcrun simctl status_bar "$DEV" override --time "$CLOCK" --batteryState discharging --batteryLevel "$BATTERY" --dataNetwork "$NET" || true
+          if [ -n "$PLACE" ]; then xcrun simctl location "$DEV" set "$PLACE" || true; fi
+          xcrun simctl install "$DEV" "$app"
+          printf '%s' "${MB_FLOW:-[]}" > "$T/flow.json"
+          steps=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$T/flow.json")
+          if [ "$steps" -gt 0 ]; then
+            # XcodeGen берём готовым файлом с GitHub и сверяем, Homebrew на этих Mac иногда падает
+            if ! command -v xcodegen >/dev/null; then
+              X="$RUNNER_TEMP/xcodegen"; mkdir -p "$X"
+              if curl -fsSL --retry 4 --retry-all-errors --max-time 180 -o "$X/x.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $X/x.zip" | shasum -a 256 -c -; then unzip -qo "$X/x.zip" -d "$X"; export PATH="$X/xcodegen/bin:$PATH"; fi
+              command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen || true
+              command -v xcodegen >/dev/null || { echo "::error::[MB_TOOL] Не установился XcodeGen"; exit 1; }
+            fi
+            mkdir -p "$T/flow/Host" "$T/flow/Flow"; cp "$T/Flow.swift" "$T/flow/Flow/"
+            printf 'import SwiftUI\n@main struct Host: App { var body: some Scene { WindowGroup { Text("") } } }\n' > "$T/flow/Host/Host.swift"
+            cat > "$T/flow/project.yml" <<'YML'
+          name: Flow
+          targets:
+            Host: { type: application, platform: iOS, deploymentTarget: "16.0", sources: [Host], settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: app.vibemac.flowhost } }
+            Flow: { type: bundle.ui-testing, platform: iOS, deploymentTarget: "16.0", sources: [Flow], dependencies: [{ target: Host }], settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0", PRODUCT_BUNDLE_IDENTIFIER: app.vibemac.flow } }
+          schemes:
+            Flow: { build: { targets: { Flow: [test] } }, test: { targets: [Flow] } }
+          YML
+            (cd "$T/flow" && xcodegen generate -q && xcodebuild build-for-testing -project Flow.xcodeproj -scheme Flow -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet)
+          fi
+          xcrun simctl io "$DEV" recordVideo --codec h264 --force "$S/video.mp4" & rec=$!
+          sleep 3
+          xcrun simctl launch "$DEV" "$bundle" -MBTour
+          sleep 6; xcrun simctl io "$DEV" screenshot "$S/1.png"
+          if [ "$steps" -gt 0 ]; then
+            (cd "$T/flow" && TEST_RUNNER_VM_OUT="$S" TEST_RUNNER_VM_BUNDLE="$bundle" TEST_RUNNER_VM_FLOW="$T/flow.json" \
+              xcodebuild test-without-building -project Flow.xcodeproj -scheme Flow -destination "id=$DEV" -derivedDataPath dd 2>&1 | tail -n 40) || true
+            if [ -f "$S/flow.json" ]; then cat "$S/flow.json"; echo; else echo "::warning::Сценарий не выполнился"; note flowFailed; fi
+          else
+            sleep 5; xcrun simctl io "$DEV" screenshot "$S/2.png"
+            sleep 5; xcrun simctl io "$DEV" screenshot "$S/3.png"
+          fi
+          running=$(xcrun simctl spawn "$DEV" launchctl list || true)
+          crash=$(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$T/flow.json" -print0 2>/dev/null | xargs -0 grep -l "\"$bundle\"" 2>/dev/null | head -n 1 || true)
+          if [ -n "$crash" ]; then echo "::warning::Приложение закрылось само"; note crashed; cp "$crash" "$S/crash.ips"
+          elif [ "$steps" -eq 0 ] && [[ "$running" != *"$bundle"* ]]; then echo "::warning::Приложение закрылось само"; note crashed; fi
+          kill -INT "$rec"; wait "$rec" || true
+          # Лёгкие копии для ИИ-агентов: им не нужны снимки по 3 МБ
+          mkdir -p "$T/preview"
+          for f in "$S"/*.png; do sips -s format jpeg -s formatOptions 70 -Z 1100 "$f" --out "$T/preview/$(basename "$f" .png).jpg" >/dev/null; done
+          for f in info.json flow.json screen.txt; do if [ -f "$S/$f" ]; then cp "$S/$f" "$T/preview/"; fi; done
+          if [ -f "$S/crash.ips" ]; then head -c 20000 "$S/crash.ips" > "$T/preview/crash.txt"; fi
+          ls -lh "$S" "$T/preview"
+      - name: Сохраняем скриншоты
+        if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "vibemac-screens", path: "${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 14 }
+      - name: Сохраняем превью
+        if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "vibemac-preview", path: "${{ runner.temp }}/mb/preview", if-no-files-found: ignore, retention-days: 14, compression-level: 0 }
