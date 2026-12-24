@@ -4,7 +4,7 @@ import SwiftUI
 // @имя → карточка «принадлежит такому-то» → «Предложить цену» → карточка в чате → владелец принимает → имя переходит.
 // Монеты покупателя удерживаются сразу, при отказе или по сроку возвращаются. Комиссия OXION — 5%.
 
-/// Монета OXION — тот же зелёный жетон, что сыплется на экране PRO
+/// Монета OXION — лаймовый алмаз, тот же, что сыплется на экране PRO
 struct OxCoin: View {
     var size: CGFloat = 16
     @MainActor private static let image = CoinScene.coinImage(tilt: 1)
@@ -12,7 +12,8 @@ struct OxCoin: View {
         Image(uiImage: Self.image)
             .resizable()
             .interpolation(.high)
-            .frame(width: size * 1.12, height: size * 1.12)
+            .scaledToFit()
+            .frame(width: size * 1.25, height: size * 1.12)
             .accessibilityLabel("монет")
     }
 }

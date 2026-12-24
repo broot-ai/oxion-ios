@@ -18,7 +18,8 @@ final class CoinScene: SKScene, SKPhysicsContactDelegate {
     private static let wallCat: UInt32 = 2
 
     /// Текстуры жетона под разными углами наклона (1 — плашмя к нам, 0.3 — почти ребром)
-    private static let textures: [SKTexture] = ([1.0, 0.86, 0.7, 0.52, 0.36] as [CGFloat]).map { SKTexture(image: coinImage(tilt: $0)) }
+    /// лаймовые алмазы (рендер 3D-кристалла в 8 ракурсах) вместо прежних жетонов
+    private static let textures: [SKTexture] = (0..<8).map { SKTexture(image: diamondImage($0)) }
 
     override func didMove(to view: SKView) {
         backgroundColor = .clear
@@ -80,7 +81,8 @@ final class CoinScene: SKScene, SKPhysicsContactDelegate {
             // глубина: дальние жетоны меньше и темнее, лежат «за» ближними
             let z = CGFloat.random(in: 0.7...1.0)
             let s = d * CGFloat.random(in: 0.9...1.06) * z
-            node.size = CGSize(width: s, height: s)
+            let ts = tex.size()
+            node.size = CGSize(width: s * 1.15, height: s * 1.15 * ts.height / max(1, ts.width))
             node.zPosition = z * 10
             node.color = .black
             node.colorBlendFactor = (1 - z) * 0.9
@@ -235,7 +237,15 @@ final class CoinScene: SKScene, SKPhysicsContactDelegate {
 
     // MARK: Рисунок жетона: обод, лицевая сторона с градиентом, выдавленный логотип
 
-    static func coinImage(tilt k: CGFloat) -> UIImage {
+    /// Лаймовый алмаз: картинка из каталога Diamonds (0 — анфас с бликом)
+    static func diamondImage(_ i: Int) -> UIImage {
+        UIImage(named: "diamond_\(max(0, min(7, i)))") ?? legacyCoinImage(tilt: 1)
+    }
+
+    /// Значок валюты везде в приложении: теперь лаймовый алмаз (tilt оставлен для совместимости)
+    static func coinImage(tilt k: CGFloat) -> UIImage { diamondImage(0) }
+
+    static func legacyCoinImage(tilt k: CGFloat) -> UIImage {
         let side: CGFloat = 160
         let r = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
         return r.image { ctx in
