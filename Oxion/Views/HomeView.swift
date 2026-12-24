@@ -113,7 +113,7 @@ struct HomeView: View {
                 Button {
                     push = .pro
                 } label: {
-                    Label("PRO", systemImage: "crown.fill")
+                    HStack(spacing: 5) { OxCoin(size: 15); Text("PRO") }
                         .font(.subheadline.bold())
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)

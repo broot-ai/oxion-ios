@@ -176,6 +176,15 @@ struct FeedView: View {
 
                     if store.loading {
                         FeedSkeleton(count: store.items.isEmpty ? 3 : 1)
+                    } else if store.items.isEmpty && store.errorText == nil && store.tab != "following" && !store.noCity {
+                        // как в Telegram-кошельке: живое стеклянное пламя — нажмите и покрутите
+                        VStack(spacing: 10) {
+                            GlassObjectView(kind: .flame, size: 84, grow: 2.6)
+                            Text("Пока пусто").font(.title2.bold())
+                            Text("Станьте первым — расскажите о тренировке").foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
                     } else if store.items.isEmpty && store.errorText == nil {
                         ContentUnavailableView(
                             store.noCity ? "Город не выбран" : (store.tab == "following" ? "Здесь будут ваши подписки" : "Пока пусто"),

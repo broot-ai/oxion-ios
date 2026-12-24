@@ -238,7 +238,7 @@ private struct DemoShotView: View {
                 case "pro_coins":
                     VStack(spacing: 16) {
                         OxCoinsCard(height: 300) {
-                            Label("PRO", systemImage: "crown.fill").font(.system(size: 34, weight: .heavy))
+                            HStack(spacing: 10) { GlassObjectView(kind: .gem, size: 46); Text("PRO") }.font(.system(size: 34, weight: .heavy))
                                 .padding(.horizontal, 22).padding(.vertical, 10).glassEffect(.regular, in: .capsule)
                         }
                         HStack(spacing: 8) { OxCoin(size: 22); Text("1 250").font(.title2.bold()) }

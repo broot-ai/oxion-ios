@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Лаймовый алмаз</title>
+<meta name="claude:search" content="Интерактивный 3D-кристалл: лаймово-зелёный прозрачный алмаз с гладкими скруглёнными рёбрами, бликами и звёздочками. Его крутят пальцем или мышью, он вращается по инерции и плавно возвращается лицом. 3D gem, diamond, crystal, WebGL viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f0f0f1,#0c160d);--ink:light-dark(#566150,#b3c6a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;display:grid;place-items:center}
+#stage{position:relative;width:min(100vw,100vh,760px);width:min(100vw,100dvh,760px);aspect-ratio:1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none}
+#stage:active{cursor:grabbing}
+#stage:focus-visible{outline:2px solid #3f9a12;outline-offset:-8px;border-radius:24px}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hint{position:fixed;left:0;right:0;bottom:max(28px,5vh);margin:0;text-align:center;pointer-events:none;transition:opacity .6s}
+#hint.off{opacity:0}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
+html,body{background:transparent!important}#hint{display:none!important}#stage{width:100vw!important;height:100vh!important;aspect-ratio:auto!important}</style></head><body>
+<div id="stage" tabindex="0" role="img" aria-label="Лаймовый 3D-алмаз. Вращается пальцем, мышью или стрелками">
+<canvas id="gem"></canvas><canvas id="fx"></canvas></div>
+<p id="hint">Крутите пальцем</p>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform vec2 res; uniform mat3 rot;           // rot: кристалл -> экран
+out vec4 outc;
+const float CAM=6.0, FOV=0.232;               // камера и охват кадра
+const float D=1.12;                           // срез углов
+// нормали граней: корона, павильон (прямые и угловые)
+const vec4 C1=vec4(.868,.496,0.,.868), P1=vec4(.755,-.656,0.,.755);
+const vec4 C2=vec4(.835,.549,0.,.835*D), P2=vec4(.7165,-.698,0.,.7165*D);
+const float TOP=.67;
+
+float smax(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return max(a,b)+h*h*k*.25;}
+float sabs(float x){return sqrt(x*x+.0006);}
+// Скруглённый кристалл: гладкий максимум плоскостей
+float map(vec3 p){
+  float x=sabs(p.x),z=sabs(p.z),g=(x+z)*.70711;
+  float c=smax(smax(C1.x*x,C1.x*z,.05)+C1.y*p.y-C1.w, C2.x*g+C2.y*p.y-C2.w,.05);
+  float b=smax(smax(P1.x*x,P1.x*z,.05)+P1.y*p.y-P1.w, P2.x*g+P2.y*p.y-P2.w,.05);
+  return smax(smax(c,b,.06),p.y-TOP,.13);
+}
+vec3 nrm(vec3 p){vec2 e=vec2(.0035,-.0035);
+  return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
+
+vec4 plane(int i){
+  if(i==16) return vec4(0.,1.,0.,TOP);
+  int s=i&7; float a=float(s)*.7853982; bool d=(s&1)==1;
+  vec4 q=i<8?(d?C2:C1):(d?P2:P1);
+  return vec4(cos(a)*q.x,q.y,sin(a)*q.x,q.w);
+}
+// мягкие студийные лампы, заданы в координатах экрана
+float env(vec3 d){
+  float a=smoothstep(.45,1.,dot(d,normalize(vec3(-.55,.62,.62))));
+  float b=smoothstep(.72,1.,dot(d,normalize(vec3(.75,.35,.55))));
+  float c=smoothstep(.70,1.,dot(d,normalize(vec3(.35,-.65,.65))));
+  float s=smoothstep(.16,.0,abs(d.x*.8+d.y*.6-.42))*smoothstep(-.1,.7,d.z);
+  return a+.6*b+.45*c+.5*s;
+}
+vec3 ramp(float t){
+  vec3 c=mix(vec3(.04,.36,.03),vec3(.11,.52,.03),smoothstep(0.,.22,t));
+  c=mix(c,vec3(.36,.76,.06),smoothstep(.18,.5,t));
+  c=mix(c,vec3(.60,.90,.16),smoothstep(.46,.76,t));
+  c=mix(c,vec3(.83,.98,.42),smoothstep(.74,1.05,t));
+  return mix(c,vec3(.98,1.,.90),smoothstep(1.05,1.6,t));
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-res)/res.y;
+  uv.y-=.15;
+  vec3 rdv=normalize(vec3(uv*FOV,-1.));
+  mat3 inv=transpose(rot);
+  vec3 ro=inv*vec3(0.,0.,CAM), rd=inv*rdv;
+  float px=2.*FOV*CAM/res.y;
+  // быстрый отсев по шару
+  float bq=dot(ro,rd), h=bq*bq-dot(ro,ro)+1.9;
+  if(h<0.){outc=vec4(0.);return;}
+  float t=-bq-sqrt(h), md=1e3, tm=t; bool hit=false;
+  for(int i=0;i<72;i++){
+    float d=map(ro+rd*t);
+    if(d<md){md=d;tm=t;}
+    if(d<.0006){hit=true;break;}
+    t+=d; if(t>CAM+1.4)break;
+  }
+  float al=1.;
+  if(!hit){ al=1.-clamp(md/px,0.,1.); if(al<=0.){outc=vec4(0.);return;} t=tm; }
+  vec3 p=ro+rd*t, n=nrm(p);
+  vec3 nv=rot*n, pv=rot*p;
+  float f=clamp(-dot(n,rd),0.,1.);
+
+  // тело: лицевые грани светлее, боковые густо-синие
+  float low=smoothstep(.02,-.10,p.y);
+  float L=.03+.44*smoothstep(.22,.84,f)+low*.17*smoothstep(.35,.75,f);
+  L+=.07*smoothstep(.0,.5,n.y)+.24*smoothstep(.55,.95,n.y)*smoothstep(.0,.3,f)+.20*smoothstep(-.5,-1.05,p.y);
+  // внутренние грани: точная трассировка преломлённого луча
+  vec3 r=refract(rd,n,1./1.55), q=p+r*.22;
+  // веер внутренних граней, сходящийся к острию
+  float an=atan(q.x,q.z)*4.45, fi=floor(an), ff=fract(an);
+  L+=low*smoothstep(-.02,-.3,p.y)*(.085*sin(fi*2.4+.6)+.05*(ff-.5))*smoothstep(.02,.16,length(q.xz));
+  q=p-n*.012; float w=1., inner=0.;
+  for(int k=0;k<4;k++){
+    float bt=9.; vec3 bn=vec3(0.,1.,0.); int id=0;
+    for(int i=0;i<17;i++){ vec4 pl=plane(i); float dn=dot(r,pl.xyz);
+      if(dn>1e-4){float tt=(pl.w-dot(q,pl.xyz))/dn; if(tt>.0&&tt<bt){bt=tt;bn=pl.xyz;id=i;}} }
+    if(bt>8.)break;
+    q+=r*bt;
+    vec3 o=refract(r,-bn,1.55);
+    float e=dot(o,o)>0.?env(rot*o)*.9:.0;
+    float tone=.5+.5*sin(float(id)*2.4+float(k)*1.7);
+    inner+=w*(e*.55+(tone-.5)*mix(.40,.52,low)+.25*(-dot(rot*bn,vec3(.3,-.5,.4))));
+    w*=.52; r=reflect(r,bn); q+=r*1e-3;
+  }
+  L+=clamp(inner,-.35,.6)*mix(.36,.50,low)*mix(.4,1.,f);
+  // отражения ламп на гладкой поверхности: скользят при повороте
+  vec3 rf=reflect(rdv,nv);
+  float e1=env(normalize(rf+pv*vec3(.55,.5,.2)));
+  L+=e1*(.34+.25*pow(1.-f,3.));
+  // блик вдоль скруглённых рёбер
+  float cv=clamp((map(p+n*.05)+map(p-n*.05)-2.*map(p))*0.,0.,1.);
+  vec3 u=normalize(cross(n,vec3(.31,.9,.29))), v=cross(n,u); float s=.045;
+  cv=map(p+u*s)+map(p-u*s)+map(p+v*s)+map(p-v*s)-4.*map(p);
+  float edge=smoothstep(.006,.045,cv);
+  float lit=smoothstep(-.25,.75,dot(nv,normalize(vec3(-.25,.75,.6))));
+  float gird=smoothstep(.10,.03,abs(p.y));
+  L+=edge*(.26*lit*(1.-.75*gird)-.10*(1.-lit)-.10*gird);
+  vec3 col=ramp(L);
+  // острый зеркальный блик
+  float sp=pow(max(dot(nv,normalize(vec3(-.35,.6,1.)+vec3(0.,0.,.75))),0.),160.);
+  col+=vec3(.8,.75,.6)*sp*.35*(.3+edge);
+  // светлая кромка сверху
+  col=mix(col,vec3(.70,.95,.28),.85*pow(1.-f,2.5)*smoothstep(.1,.8,nv.y));
+  outc=vec4(min(col,1.)*al,al);
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i), stage=$('stage'), cv=$('gem'), fx=$('fx'), g2=fx.getContext('2d');
+const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false});
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let prog,uRes,uRot,scale=Math.min(devicePixelRatio||1,2),dirty=true,slow=0;
+function build(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
+    if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+  prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,$('fs').textContent.trim()));
+  gl.linkProgram(prog);gl.useProgram(prog);
+  uRes=gl.getUniformLocation(prog,'res');uRot=gl.getUniformLocation(prog,'rot');dirty=true;
+}
+function size(){
+  const w=stage.clientWidth,d=Math.min(devicePixelRatio||1,3);
+  cv.width=cv.height=Math.round(w*scale);fx.width=fx.height=Math.round(w*d);dirty=true;
+}
+const HOME=.10;                               // лёгкий наклон в покое
+let yaw=calm?0:-2.6,pit=HOME,vy=0,vp=0,held=false,idle=9;
+// матрица поворота по строкам: X(pit)*Y(yaw)
+function mat(){const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pit),s=Math.sin(pit);
+  return [a,0,b, s*b,c,-s*a, -c*b,s,c*a]}
+const mul=(m,p)=>[m[0]*p[0]+m[1]*p[1]+m[2]*p[2],m[3]*p[0]+m[4]*p[1]+m[5]*p[2],m[6]*p[0]+m[7]*p[1]+m[8]*p[2]];
+const F=.232,CAM=6;
+const proj=v=>{const k=1/((CAM-v[2])*F);return [.5+v[0]*k*.5,.5-(v[1]*k+.15)*.5]};
+// точки, где вспыхивают звёздочки: 4 больших на гранях + мелкие на вершинах
+const spots=[];
+for(let i=0;i<4;i++){const a=i*Math.PI/2,c=Math.cos(a),s=Math.sin(a),r=(x,y,z)=>[x*c+z*s,y,-x*s+z*c];
+  spots.push({p:r(.27,.07,.97),n:r(0,0,1),big:1,ph:0});
+  for(const x of[-1,1]){spots.push({p:r(x*.55,0,.97),n:r(x*.38,.1,.92),ph:i*1.9+x});
+    spots.push({p:r(x*.28,-.45,.5),n:r(x*.3,-.5,.8),ph:i*2.7+x*2})}}
+function star(x,y,r,a){
+  const gr=g2.createRadialGradient(x,y,0,x,y,r*1.7);
+  gr.addColorStop(0,`rgba(250,255,200,${.85*a})`);gr.addColorStop(.4,`rgba(225,255,140,${.5*a})`);gr.addColorStop(1,'rgba(190,245,90,0)');
+  g2.fillStyle=gr;g2.beginPath();g2.arc(x,y,r*1.7,0,7);g2.fill();
+  g2.beginPath();
+  const q=.13*r;g2.moveTo(x,y-r);
+  g2.quadraticCurveTo(x+q,y-q,x+r,y);g2.quadraticCurveTo(x+q,y+q,x,y+r);
+  g2.quadraticCurveTo(x-q,y+q,x-r,y);g2.quadraticCurveTo(x-q,y-q,x,y-r);
+  g2.lineJoin='round';g2.lineWidth=r*.075;g2.fillStyle=g2.strokeStyle=`rgba(255,255,255,${a})`;g2.fill();g2.stroke();
+}
+const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+function sparkle(m,t){
+  const W=fx.width;g2.clearRect(0,0,W,W);
+  for(const s of spots){
+    const n=mul(m,s.n),q=proj(mul(m,s.p));let r;
+    if(s.big){const k=ss(.955,.998,n[2]);r=k*.135*(calm?1:.93+.07*Math.sin(t*2.2))}
+    else{const k=ss(.55,.85,n[2])*Math.max(0,1-Math.abs(n[0]*1.0-.25*Math.sin(s.ph*3))*2.2);
+      r=k*.055*(calm?.6:Math.pow(.5+.5*Math.sin(t*3+s.ph),3))}
+    if(r>.004)star(q[0]*W,q[1]*W,r*W,Math.min(1,r*40));
+  }
+}
+function draw(){const m=mat();
+  gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(uRes,cv.width,cv.height);
+  gl.uniformMatrix3fv(uRot,true,m);gl.drawArrays(gl.TRIANGLES,0,3);return m}
+let last=0;
+function step(dt){
+  if(held)return;
+  idle+=dt;
+  // инерция, затем мягкий возврат к ближайшей лицевой грани
+  const pull=ss(.25,1.3,idle),q=Math.PI/2,ty=Math.round((yaw+vy*.25)/q)*q;
+  vy+=((ty-yaw)*9*pull-vy*(1.5+3.2*pull))*dt;
+  vp+=((HOME-pit)*14*Math.max(.35,pull)-vp*(3+3*pull))*dt;
+  yaw+=vy*dt;pit+=vp*dt;
+  if(Math.abs(vy)+Math.abs(vp)+Math.abs(ty-yaw)+Math.abs(HOME-pit)<.002){yaw=ty;pit=HOME;vy=vp=0}
+}
+let py,pp;
+function frame(now){
+  requestAnimationFrame(frame);
+  const raw=(now-last)/1000,dt=Math.min(raw,.033);last=now;
+  step(dt);
+  const move=yaw!==py||pit!==pp;
+  if(move||dirty){draw();
+    // если телефон не успевает, немного снижаем разрешение
+    if(move&&!dirty&&raw<.2){slow=raw>.024?slow+1:Math.max(0,slow-1);if(slow>20&&scale>.9){scale*=.82;slow=0;size();draw()}}
+    dirty=false;py=yaw;pp=pit}
+  sparkle(mat(),now/1000);
+}
+// палец / мышь
+let id=null,lx,ly,lt;
+stage.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;stage.setPointerCapture(id);held=true;lx=e.clientX;ly=e.clientY;lt=e.timeStamp;vy=vp=0;$('hint').classList.add('off')});
+stage.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;
+  const k=3.4/stage.clientWidth,dx=(e.clientX-lx)*k,dy=(e.clientY-ly)*k,dt=Math.max(.004,(e.timeStamp-lt)/1000);
+  yaw+=dx;pit+=dy*(1-ss(.7,1.5,Math.abs(pit))*(dy*pit>0?1:0));
+  vy=vy*.6+dx/dt*.4;vp=vp*.6+dy/dt*.4;lx=e.clientX;ly=e.clientY;lt=e.timeStamp});
+const up=e=>{if(e.pointerId!==id)return;id=null;held=false;idle=0;
+  if(e.timeStamp-lt>90)vy=vp=0;vy=Math.max(-14,Math.min(14,vy));vp=Math.max(-6,Math.min(6,vp))};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('keydown',e=>{const k={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key];
+  if(k){e.preventDefault();vy+=k[0];vp+=k[1];idle=0}});
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());
+cv.addEventListener('webglcontextrestored',build);
+if(!gl)$('hint').textContent='Этот браузер не поддерживает WebGL 2, поэтому кристалл не показать';
+else{build();const ro=new ResizeObserver(size);ro.observe(stage);size();
+  window.gemPose=(y,p)=>{yaw=y;pit=p;vy=vp=0;held=true;sparkle(draw(),.7)};
+  if(!/shot/.test(location.hash))requestAnimationFrame(t=>{last=t;frame(t)})}
+}
+</script><script>
+// OXION: сообщаем приложению, когда палец на объекте (увеличить) и когда отпустили (вернуть на место)
+(function(){var s=document.getElementById('stage');if(!s)return;
+var send=function(v){try{webkit.messageHandlers.ox.postMessage(v)}catch(e){}};
+s.addEventListener('pointerdown',function(){send('down')});
+['pointerup','pointercancel','lostpointercapture'].forEach(function(n){s.addEventListener(n,function(){send('up')})});})();
+</script></body></html>

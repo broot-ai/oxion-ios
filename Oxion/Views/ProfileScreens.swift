@@ -56,7 +56,10 @@ struct SubscriptionView: View {
             VStack(spacing: 20) {
                 OxCoinsCard(height: 250) {
                     VStack(spacing: 8) {
-                        Label("PRO", systemImage: "crown.fill")
+                        HStack(spacing: 10) {
+                            GlassObjectView(kind: .gem, size: 46, grow: 3.6)
+                            Text("PRO")
+                        }
                             .font(.system(size: 34, weight: .heavy))
                             .padding(.horizontal, 22)
                             .padding(.vertical, 10)

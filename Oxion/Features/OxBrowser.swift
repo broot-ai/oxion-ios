@@ -416,9 +416,6 @@ struct BrowserMiniBar: View {
         .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemBackground))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
-        .overlay(alignment: .top) {
-            OxLoadBar(active: b.loading, real: b.progress)
-        }
     }
 }
 
@@ -581,12 +578,6 @@ struct BrowserPanel: View {
                 }
                 .buttonStyle(.plain)
                 .glassEffect(.regular.interactive(), in: .capsule)
-                .overlay(alignment: .bottomLeading) {
-                    // синяя полоска загрузки по низу адресной строки
-                    OxLoadBar(active: b.loading, real: b.progress)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 1)
-                }
                 menu
             }
         }

@@ -12,7 +12,7 @@ final class CoinScene: SKScene, SKPhysicsContactDelegate {
     private let motion = CMMotionManager()
     private var lastTap = Date.distantPast
     private var spawned = false
-    var count = 30
+    var count = 15
 
     private static let coinCat: UInt32 = 1
     private static let wallCat: UInt32 = 2

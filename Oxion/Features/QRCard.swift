@@ -42,6 +42,8 @@ struct QRMatrix {
 struct RoundQR: View {
     let text: String
     var color: Color
+    /// в центре — живое стеклянное пламя (можно нажать и покрутить) вместо нарисованного логотипа
+    var liveLogo = false
 
     var body: some View {
         let m = QRMatrix(text)
@@ -81,13 +83,21 @@ struct RoundQR: View {
             // логотип
             let lr = CGRect(x: CGFloat(h0) * c, y: CGFloat(h0) * c, width: CGFloat(hole) * c, height: CGFloat(hole) * c).insetBy(dx: c * 0.6, dy: c * 0.6)
             ctx.fill(Circle().path(in: lr), with: .color(color))
-            if let logo = ctx.resolveSymbol(id: 1) {
+            if !liveLogo, let logo = ctx.resolveSymbol(id: 1) {
                 ctx.draw(logo, in: lr.insetBy(dx: lr.width * 0.24, dy: lr.width * 0.2))
             }
         } symbols: {
             Image("ox-logo").resizable().scaledToFit().colorMultiply(.white).brightness(1).tag(1)
         }
         .aspectRatio(1, contentMode: .fit)
+        .overlay {
+            if liveLogo {
+                GeometryReader { g in
+                    GlassObjectView(kind: .flame, size: g.size.width * 0.2, grow: 3.4)
+                        .position(x: g.size.width / 2, y: g.size.height / 2)
+                }
+            }
+        }
     }
 }
 
@@ -425,7 +435,7 @@ struct MyCardSheet: View {
         VStack(spacing: 14) {
             Group {
                 if current.isEmpty { ProgressView().tint(theme.ink) }
-                else { RoundQR(text: current, color: theme.ink) }
+                else { RoundQR(text: current, color: theme.ink, liveLogo: true) }
             }
                 .frame(width: 210, height: 210)
                 .id(current)

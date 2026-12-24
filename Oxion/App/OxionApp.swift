@@ -76,11 +76,6 @@ struct OxionApp: App {
         WindowGroup {
             DemoSwitch()
                 .environment(model)
-                // полоска загрузки наверху: быстрый старт, медленный конец
-                .overlay(alignment: .top) {
-                    OxLoadBar(active: NetActivity.shared.visible)
-                        .padding(.horizontal, 12)
-                }
                 .modifier(AppTextSize())
                 // первый свайп сверху — приложению: шторка «Устройства» от Dynamic Island
                 .defersSystemGestures(on: .top)
