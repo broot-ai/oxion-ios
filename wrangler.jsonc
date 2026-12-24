@@ -1,0 +1,17 @@
+// Сервер OXION (Cloudflare Worker «fit-app»). Cloudflare сам выкладывает его при каждом push в main (Workers Builds).
+// Правьте server/worker.js. Секреты и переменные из панели Cloudflare сохраняются (keep_vars).
+{
+  "name": "fit-app",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-11-01",
+  "no_bundle": true,
+  "workers_dev": true,
+  "keep_vars": true,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "fit-db", "database_id": "03fbd54d-3686-4a7b-a61b-bc1623e479e3" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "fit-media" }
+  ],
+  "ai": { "binding": "AI" }
+}

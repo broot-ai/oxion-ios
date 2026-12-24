@@ -96,6 +96,18 @@ jobs:
           path: Oxion.ipa
           retention-days: 14
 
+      # готовый Oxion.ipa — ещё и в ветку ipa (скачивается обычной ссылкой, без входа в GitHub)
+      - name: Выложить IPA в ветку ipa
+        if: success()
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa" && cp Oxion.ipa "$RUNNER_TEMP/ipa/"
+          cd "$RUNNER_TEMP/ipa"
+          git init -q && git checkout -q -b ipa
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          echo "${{ github.sha }}" > COMMIT
+          git add Oxion.ipa COMMIT && git commit -qm "Oxion.ipa ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ipa
+
       # Часы и App Clip в тестовую IPA не входят (бесплатный Apple ID их не подпишет),
       # но здесь проверяем, что они собираются — чтобы сборка для App Store не сломалась.
       - name: Проверить сборку Apple Watch и App Clip
