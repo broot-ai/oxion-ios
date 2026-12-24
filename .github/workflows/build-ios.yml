@@ -18,8 +18,7 @@ permissions:
 
 jobs:
   build:
-    # macOS arm64 часто перегружены — берём Intel-машину (Xcode 26 есть и там)
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
