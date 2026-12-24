@@ -235,6 +235,16 @@ private struct DemoShotView: View {
                 case "prof_0", "prof_40", "prof_70", "prof_110": ProfileHeroDemo(y: CGFloat(Int(kind.dropFirst(5)) ?? 0))
                 case "summary": ChatSummarySheet(chatId: 1, title: "Максим", demo: Self.summary)
                 case "summary_days": SummaryCalendarSheet(chatId: 1, onPick: { _ in }, demoDays: Self.calDays)
+                case "pro_coins":
+                    VStack(spacing: 16) {
+                        OxCoinsCard(height: 300) {
+                            Label("PRO", systemImage: "crown.fill").font(.system(size: 34, weight: .heavy))
+                                .padding(.horizontal, 22).padding(.vertical, 10).glassEffect(.regular, in: .capsule)
+                        }
+                        HStack(spacing: 8) { OxCoin(size: 22); Text("1 250").font(.title2.bold()) }
+                        Spacer()
+                    }
+                    .padding(16).padding(.top, 50).background(Color.oxBg)
                 case "coll": Color.oxBg.ignoresSafeArea().sheet(isPresented: .constant(true)) { CollectibleSheet(info: Self.coll) }
                 case "coll_offer": CollectibleOfferSheet(info: Self.coll)
                 case "coll_chat":
