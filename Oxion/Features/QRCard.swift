@@ -296,6 +296,7 @@ struct MyCardSheet: View {
     @State private var toast: String?
     @State private var scanning = false
     @State private var openUser: Int?
+    @State private var dropChat: ChatRef?
 
     enum Panel { case colors, emoji }
     @State private var iconTab = false
@@ -406,6 +407,11 @@ struct MyCardSheet: View {
             }
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationDestination(item: $openUser) { id in UserProfileView(userId: id) }
+            // OXION Drop: поднесите телефон к телефону друга — у острова появится «Отправить визитку»
+            .overlay(alignment: .top) {
+                if tab != .invite { OxDropOverlay { ref in dropChat = ref }.ignoresSafeArea(edges: .top) }
+            }
+            .navigationDestination(item: $dropChat) { ref in ChatView(chatId: ref.id, title: ref.name) }
         }
         .tint(.white)
         .environment(\.colorScheme, .dark)

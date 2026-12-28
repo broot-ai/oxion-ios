@@ -9999,7 +9999,7 @@ async function proAdminApi(c) {
 // Карточки собирает сервер из СВОИХ данных отправителя — подделать чужую тренировку или рекорд нельзя.
 
 const REACTIONS = ['👍', '🔥', '💪', '❤️', '😂', '👏'];
-const MSG_KINDS = ['workout', 'record', 'progress', 'weight', 'week', 'goal', 'plan', 'slot', 'check', 'sticker'];
+const MSG_KINDS = ['workout', 'record', 'progress', 'weight', 'week', 'goal', 'plan', 'slot', 'check', 'sticker', 'contact'];
 const STICKERS = ['gto1', 'gto2', 'gto3', 'gto4', 'gto5'];
 // премиум-эмодзи в тексте: [[e:набор/номер]] — анимированные, только для Oxion Premium
 const EMOJI_PACKS = { mashup: 120 };
@@ -10132,6 +10132,14 @@ async function chatRelation(env, me, peer) {
 async function buildCard(env, me, peerId, kind, ref) {
   const today = localToday(env);
   if (kind === 'sticker') { if (!stickerOk(ref)) fail(400, 'Нет такого стикера'); return { id: ref }; }
+  if (kind === 'contact') {
+    // визитка OXION Drop: только то, что и так видно в публичном профиле
+    const u = await env.DB.prepare('SELECT id, name, first_name, username, photo_url, city FROM users WHERE id=?').bind(me.id).first();
+    const t = await env.DB.prepare('SELECT * FROM trainers WHERE user_id=?').bind(me.id).first().catch(() => null);
+    const tags = [t ? 'Тренер' : null, t?.specialization || t?.spec || null, u?.city || null].filter(Boolean).slice(0, 3).map(x => String(x).slice(0, 24));
+    return { uid: me.id, name: uNm(u || me), username: u?.username || null, photo: u?.photo_url || null, trainer: !!t, tags,
+      link: OX_PUBLIC + '/' + (u?.username || ('user/' + me.id)), via: 'drop' };
+  }
   if (kind === 'workout' || kind === 'plan') {
     const w = await env.DB.prepare('SELECT * FROM workouts WHERE id=?').bind(intOrNull(ref)).first();
     if (!w) fail(404, 'Тренировка не найдена');

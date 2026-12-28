@@ -97,8 +97,8 @@ targets:
           run: Точная геопозиция нужна, чтобы правильно посчитать дистанцию и темп пробежки.
         NSContactsUsageDescription: OXION показывает ваши контакты, чтобы вы могли пригласить друзей. Контакты не отправляются на сервер.
         NSPhotoLibraryAddUsageDescription: OXION сохраняет карточки прогресса и итогов тренировки в «Фото».
-        NSNearbyInteractionUsageDescription: OXION показывает расстояние и направление до пользователей OXION рядом, если вы оба открыли поиск.
-        NSLocalNetworkUsageDescription: OXION находит рядом других пользователей OXION, когда вы оба открыли «Люди рядом».
+        NSNearbyInteractionUsageDescription: OXION определяет, что ваши телефоны поднесены друг к другу, чтобы обменяться визитками, и показывает расстояние до людей рядом.
+        NSLocalNetworkUsageDescription: OXION находит телефон друга рядом, когда у вас обоих открыта визитка или экран «Рядом».
         NSBonjourServices:
           - _oxion-near._tcp
           - _oxion-near._udp

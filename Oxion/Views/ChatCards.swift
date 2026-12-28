@@ -139,6 +139,8 @@ struct ChatCard: View {
             PhotoReportView(card: c, fg: fg, sub: sub)
         case "sticker":
             Text("🎨").font(.system(size: 54))
+        case "contact":
+            ContactCardBody(card: c, fg: fg, sub: sub)
         case "product":
             productBody(c)
         case "call":
